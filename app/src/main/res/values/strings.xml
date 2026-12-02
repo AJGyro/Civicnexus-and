@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">CIVICNEXUS</string>
+    <string name="app_subtitle">AI-Driven Predictive Panchayat Governance</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_problems">Problems</string>
+    <string name="nav_map">GIS Map</string>
+    <string name="nav_decisionlab">DecisionLab</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_more">More</string>
+
+    <string name="mode_panchayat">Panchayat</string>
+    <string name="mode_citizen">Citizen</string>
+    <string name="mode_transparency">Public</string>
+
+    <string name="status_live">LIVE</string>
+    <string name="status_offline">DEMO / OFFLINE</string>
+    <string name="start_demo">START DEMO</string>
+
+    <string name="decisionlab_title">CIVICNEXUS DecisionLab</string>
+    <string name="decisionlab_subtitle">Simulate today. Decide better tomorrow.</string>
+    <string name="decisionlab_intro">DecisionLab allows Panchayat decision-makers to compare possible interventions before implementation.</string>
+    <string name="btn_simulate">SIMULATE</string>
+    <string name="btn_save_simulation">Save Simulation</string>
+
+    <string name="label_official_data">OFFICIAL PUBLIC DATA</string>
+    <string name="label_ai_analysis">CIVICNEXUS AI ANALYSIS</string>
+    <string name="label_synthetic_data">SYNTHETIC PROTOTYPE DATA</string>
+    <string name="label_simulated_estimate">SIMULATED ESTIMATE</string>
+    <string name="label_modelled_scenario">MODELLED SCENARIO</string>
+
+    <string name="data_honesty_statement">CIVICNEXUS uses publicly available official government baseline information where available. Individual citizen grievance records are not publicly available through an open API and therefore the complaint records shown in this prototype are synthetic demonstration data.</string>
+    <string name="evaluation_story">CIVICNEXUS is not simply a grievance-management application. It is a decision-intelligence layer for Panchayat governance. It analyses village problems, identifies recurring and high-risk patterns, predicts potential risks, and allows decision-makers to simulate different interventions and compare their expected impact before taking action.</string>
+</resources>

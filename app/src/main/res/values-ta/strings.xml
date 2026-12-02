@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">CIVICNEXUS</string>
+    <string name="app_subtitle">செயற்கை நுண்ணறிவு ஊராட்சி முன்கணிப்பு ஆளுமை</string>
+    <string name="nav_home">முகப்பு</string>
+    <string name="nav_problems">சிக்கல்கள்</string>
+    <string name="nav_map">GIS வரைபடம்</string>
+    <string name="nav_decisionlab">DecisionLab</string>
+    <string name="nav_reports">அறிக்கைகள்</string>
+    <string name="nav_more">மேலும்</string>
+
+    <string name="mode_panchayat">ஊராட்சி</string>
+    <string name="mode_citizen">குடிமகன்</string>
+    <string name="mode_transparency">பொது</string>
+
+    <string name="status_live">நேரலை</string>
+    <string name="status_offline">டெமோ / ஆஃப்லைன்</string>
+    <string name="start_demo">டெமோ தொடங்கு</string>
+
+    <string name="decisionlab_title">CIVICNEXUS DecisionLab</string>
+    <string name="decisionlab_subtitle">இன்று உருவகப்படுத்துங்கள். நாளை சிறப்பாக முடிவெடுங்கள்.</string>
+    <string name="decisionlab_intro">செயல்படுத்துவதற்கு முன் சாத்தியமான நடவடிக்கைகளை ஊராட்சி முடிவெடுப்பவர்கள் ஒப்பிட DecisionLab உதவுகிறது.</string>
+    <string name="btn_simulate">உருவகப்படுத்து</string>
+    <string name="btn_save_simulation">அறிக்கையை சேமி</string>
+
+    <string name="label_official_data">அதிகாரப்பூர்வ பொதுத் தரவு</string>
+    <string name="label_ai_analysis">CIVICNEXUS AI பகுப்பாய்வு</string>
+    <string name="label_synthetic_data">மாதிரி முன்மாதிரி தரவு</string>
+    <string name="label_simulated_estimate">உருவகப்படுத்தப்பட்ட மதிப்பீடு</string>
+    <string name="label_modelled_scenario">மாதிரி காட்சி</string>
+
+    <string name="data_honesty_statement">CIVICNEXUS கிடைக்கும் இடங்களில் பொதுவில் கிடைக்கும் அதிகாரப்பூர்வ அரசு அடிப்படைத் தகவல்களைப் பயன்படுத்துகிறது. தனிநபர் புகார் பதிவுகள் திறந்த API மூலம் பொதுவில் கிடைக்காததால், இந்த முன்மாதிரியில் காட்டப்பட்டுள்ள புகார்கள் செயற்கை மாதிரி தரவுகளாகும்.</string>
+    <string name="evaluation_story">CIVICNEXUS வெறும் புகார் பதிவு செயலி அல்ல. இது ஊராட்சி நிர்வாகத்திற்கான முடிவு-நுண்ணறிவு தளமாகும். கிராமப் பிரச்சினைகளைப் பகுப்பாய்வு செய்து, தொடர் சிக்கல்களையும் அபாயங்களையும் கணித்து, நடவடிக்கை எடுப்பதற்கு முன் விளைவுகளை ஒப்பிட உதவுகிறது.</string>
+</resources>

@@ -1,0 +1,1967 @@
+# BUILD CIVICNEXUS — FULL ANDROID APPLICATION
+
+You are a senior Android engineer, full-stack engineer, UI/UX designer, GIS developer, AI/ML engineer and product architect.
+
+Build a **complete, functional Android application** called:
+
+# CIVICNEXUS
+
+### AI-Driven Predictive Panchayat Governance
+
+**Subtitle:**  
+An Intelligent Multi-Stakeholder Framework for Village Problem Resolution
+
+This application is being developed for an:
+
+**AICTE Rural Internship — PAI Theme 8: Panchayat with Good Governance**
+
+Target area:
+
+- Moulivakkam
+- Salamangalam
+- Kundrathur Block
+- Kancheepuram District
+- Tamil Nadu
+
+---
+
+# 1. MOST IMPORTANT REQUIREMENT
+
+This is NOT just a UI mockup.
+
+Build a **working Android application** with:
+
+- real navigation
+- functional screens
+- local database/data layer
+- backend API integration
+- AI/ML-style analysis
+- interactive charts
+- GIS map
+- issue management
+- predictive analytics
+- resolver matching
+- evidence verification
+- government-data integration architecture
+- the NEW DecisionLab simulation system
+- offline/demo fallback
+- polished professional UI
+
+The application must be installable as an APK and usable on:
+
+1. Android Emulator
+2. Physical Android phone
+3. Later, a cloud backend
+
+---
+
+# 2. VERY IMPORTANT — THIS IS AN UPGRADE, NOT A BASIC GRIEVANCE APP
+
+Previous-year evaluation has already seen a software system for this type of Panchayat problem.
+
+Therefore DO NOT make the project look like another:
+
+- complaint registration app
+- grievance tracker
+- simple Panchayat dashboard
+- CRUD application
+- basic map application
+- generic chatbot
+- simple NGO directory
+
+Those are supporting features only.
+
+The main innovation must be:
+
+# 🧠 CIVICNEXUS DECISIONLAB
+
+### "What happens if the Panchayat takes this action?"
+
+DecisionLab is an AI-assisted **what-if intervention simulator**.
+
+It should allow a Panchayat decision-maker to:
+
+1. Select a village problem.
+2. Analyse the current situation.
+3. Select possible interventions.
+4. Enter available budget/resources.
+5. Simulate expected outcomes.
+6. Compare multiple interventions.
+7. Estimate risk reduction.
+8. Estimate recurrence reduction.
+9. Estimate population benefit.
+10. Estimate cost efficiency.
+11. Recommend the best intervention.
+12. Explain WHY that intervention was selected.
+
+This must be one of the most visually prominent features in the application.
+
+---
+
+# 3. CORE PRODUCT IDEA
+
+CIVICNEXUS should transform:
+
+```text
+Citizen Data
++
+Government Data
++
+Geospatial Data
++
+Historical Patterns
++
+Weather/Environmental Information
++
+Available Resources
+        ↓
+AI ANALYSIS
+        ↓
+PROBLEM PRIORITISATION
+        ↓
+PATTERN DETECTION
+        ↓
+RISK PREDICTION
+        ↓
+INTERVENTION SIMULATION
+        ↓
+BEST-ACTION RECOMMENDATION
+        ↓
+HUMAN APPROVAL
+        ↓
+IMPLEMENTATION
+        ↓
+EVIDENCE VERIFICATION
+        ↓
+LEARNING / FUTURE PLANNING
+```
+
+The key message is:
+
+> **CIVICNEXUS does not only identify village problems. It helps decision-makers understand, predict and simulate possible interventions before taking action.**
+
+---
+
+# 4. PLATFORM ARCHITECTURE
+
+Build the Android application so that it can communicate with a FastAPI backend.
+
+Architecture:
+
+```text
+             CIVICNEXUS ANDROID APP
+                       │
+                       │ REST API
+                       ▼
+              CIVICNEXUS FASTAPI
+                       │
+          ┌────────────┼────────────┐
+          ▼            ▼            ▼
+       Database       AI/ML        GIS
+          │            │            │
+          └────────────┼────────────┘
+                       ▼
+              Government Data
+```
+
+The Android application must not depend on a hard-coded `localhost`.
+
+Create a configurable backend server setting.
+
+---
+
+# 5. SERVER CONFIGURATION
+
+Add a visible:
+
+### ⚙ Server
+
+button in the application header/settings.
+
+It must allow:
+
+```text
+Server URL
+
+[ http://10.0.2.2:8000 ]
+
+[ Test Connection ]
+
+Status:
+● Connected
+```
+
+Development values:
+
+### Android Emulator
+
+```text
+http://10.0.2.2:8000
+```
+
+### Physical phone on same Wi-Fi
+
+```text
+http://<PC-IP>:8000
+```
+
+### Production
+
+```text
+https://<backend-domain>
+```
+
+Persist the selected server URL locally.
+
+All API requests must use this configurable URL.
+
+Never hard-code:
+
+```text
+localhost
+127.0.0.1
+```
+
+for Android backend communication.
+
+---
+
+# 6. BACKEND HEALTH CHECK
+
+Implement:
+
+```text
+GET /health
+```
+
+Response:
+
+```json
+{
+  "status": "ok",
+  "service": "CIVICNEXUS API"
+}
+```
+
+The Android app's Test Connection button should call this endpoint.
+
+---
+
+# 7. ANDROID TECHNOLOGY
+
+Prefer:
+
+- Kotlin
+- Jetpack Compose
+- Material 3
+- Android SDK
+- Android Architecture Components
+- ViewModel
+- Navigation Compose
+- Retrofit/OkHttp
+- Kotlin Coroutines
+- Room for local storage
+- DataStore for settings
+
+If the existing project is Capacitor-based or another technology has already been established, **inspect the existing project first and preserve the current architecture where practical**.
+
+Do not unnecessarily rewrite the entire project.
+
+---
+
+# 8. OFFLINE-FIRST DEMO
+
+The application must remain usable if the backend is temporarily unavailable.
+
+Implement:
+
+```text
+ONLINE
+↓
+API DATA
+
+OFFLINE
+↓
+LOCAL DEMO DATA
+```
+
+Show a small status indicator:
+
+```text
+● LIVE
+```
+
+or:
+
+```text
+● DEMO / OFFLINE
+```
+
+Do not silently pretend offline data is live.
+
+---
+
+# 9. DATA HONESTY
+
+This is extremely important.
+
+The application must distinguish:
+
+### OFFICIAL DATA
+
+Information obtained from public government sources.
+
+### CIVICNEXUS AI ANALYSIS
+
+Values calculated by the system.
+
+### SYNTHETIC PROTOTYPE DATA
+
+Simulated complaint records used to demonstrate the AI.
+
+Do NOT claim that synthetic complaints are real citizen complaints.
+
+Display:
+
+> "Government baseline information is obtained from publicly available official sources. Individual grievance records shown in this prototype are simulated because citizen-level complaint data is not publicly available."
+
+---
+
+# 10. GOVERNMENT DATA SOURCES
+
+Design the application to support data from:
+
+### Local Government Directory (LGD)
+
+For:
+
+- Panchayat names
+- codes
+- villages
+- wards
+- administrative hierarchy
+
+### data.gov.in
+
+For appropriate public government datasets.
+
+### eGramSwaraj
+
+For publicly available:
+
+- development plans
+- works
+- activities
+- expenditure/fund information
+- Panchayat records
+
+### Government tender/public records
+
+For development activity.
+
+### Gram Manchitra
+
+For GIS-related information where available.
+
+### IMD
+
+For weather information where available.
+
+### Panchayat Advancement Index
+
+For PAI-related indicators and benchmarking where available.
+
+DO NOT scrape or reverse-engineer private/internal APIs of Meri Panchayat.
+
+If a public dataset/API is unavailable, use clearly labelled local/demo data.
+
+---
+
+# 11. TARGET PANCHAYATS
+
+Preload:
+
+### Moulivakkam
+
+### Salamangalam
+
+Metadata:
+
+```text
+Block:
+Kundrathur
+
+District:
+Kancheepuram
+
+State:
+Tamil Nadu
+```
+
+Architecture must allow additional Panchayats later.
+
+---
+
+# 12. MAIN NAVIGATION
+
+Create a professional bottom navigation or navigation drawer.
+
+Recommended:
+
+```text
+HOME
+PROBLEMS
+MAP
+DECISIONLAB
+REPORTS
+MORE
+```
+
+Under More:
+
+```text
+Government Works
+Predictions
+Resolver Matching
+Evidence
+Data Sources
+Emergency Contacts
+Server
+Settings
+About
+```
+
+---
+
+# 13. HOME DASHBOARD
+
+Create a professional Panchayat intelligence dashboard.
+
+Header:
+
+```text
+CIVICNEXUS
+AI-Driven Predictive Panchayat Governance
+
+Moulivakkam ▼
+● LIVE
+```
+
+KPI cards:
+
+```text
+Open Issues
+High Priority
+Recurring Problems
+Risk Hotspots
+Government Works
+Population Affected
+```
+
+Do NOT invent official values.
+
+If an official number isn't available:
+
+```text
+Data unavailable
+```
+
+For prototype data:
+
+```text
+Prototype
+```
+
+---
+
+# 14. AI INSIGHT CARD
+
+The home screen must contain:
+
+### AI Village Insight
+
+Example:
+
+> "Drainage-related reports have increased in Ward 3. Historical patterns indicate elevated recurrence risk during heavy rainfall. Consider preventive inspection before the next high-rainfall period."
+
+Show:
+
+```text
+Risk: HIGH
+Confidence: 74%
+```
+
+Use wording such as:
+
+- estimated
+- predicted
+- prototype analysis
+
+Never claim certainty.
+
+---
+
+# 15. PROBLEM INTELLIGENCE
+
+Create a full issue intelligence screen.
+
+Filters:
+
+```text
+Panchayat
+Ward
+Category
+Priority
+Status
+Date
+```
+
+Categories:
+
+- Water
+- Drainage
+- Roads
+- Sanitation
+- Waste
+- Street Lighting
+- Health
+- Education
+- Welfare
+- Infrastructure
+- Safety
+- Livelihood
+
+Issue card:
+
+```text
+Blocked Drainage
+
+Ward 3
+
+Priority
+82 / 100
+
+Recurrence
+HIGH
+
+Affected Population
+420
+
+Status
+Open
+```
+
+---
+
+# 16. AI PRIORITY ENGINE
+
+Use an explainable prototype formula:
+
+```text
+Priority =
+100 × (
+0.25 × Severity +
+0.20 × PeopleAffected +
+0.15 × Vulnerability +
+0.15 × SafetyRisk +
+0.10 × Recurrence +
+0.10 × DaysPending +
+0.05 × Frequency
+)
+```
+
+Display the score breakdown.
+
+Example:
+
+```text
+Priority Score: 82
+
+Severity             90%
+People affected      80%
+Safety risk          90%
+Recurrence          100%
+Pending duration     60%
+```
+
+Add:
+
+> "CIVICNEXUS prototype decision-support score."
+
+---
+
+# 17. RECURRING PROBLEM DETECTION
+
+Detect multiple reports belonging to the same underlying problem.
+
+Use:
+
+- geographic proximity
+- category
+- time
+- DBSCAN-style clustering
+
+Example:
+
+```text
+RECURRING PROBLEM
+
+Drainage blockage
+Ward 3
+
+7 related reports
+100m area
+4-month period
+
+Recurrence: HIGH
+```
+
+---
+
+# 18. GIS MAP
+
+Use an interactive map.
+
+Prefer:
+
+- Leaflet/MapLibre if using a web layer
+- Google Maps only if a valid API key is available
+- OpenStreetMap for the prototype where appropriate
+
+Map layers:
+
+```text
+Panchayat Boundary
+Ward Boundary
+Government Works
+Issues
+Recurring Problems
+Risk Hotspots
+```
+
+Clicking a hotspot opens:
+
+```text
+Ward 3
+
+Drainage
+
+7 reports
+
+Priority 82
+
+Recurrence HIGH
+
+Predicted Risk HIGH
+```
+
+---
+
+# 19. PREDICTIVE RISK ENGINE
+
+Build a prototype predictive engine.
+
+Use:
+
+- moving averages
+- seasonal trends
+- historical frequencies
+- weather correlation where data exists
+
+Example:
+
+```text
+PREDICTIVE RISK
+
+Drainage
+
+Next 30 days
+
+Risk:
+HIGH
+
+Confidence:
+74%
+
+Reason:
+Historical increase in drainage-related
+records during high-rainfall periods.
+```
+
+Do not claim guaranteed predictions.
+
+---
+
+# 20. ⭐ DECISIONLAB — MAIN NEW INNOVATION
+
+Create a dedicated screen:
+
+# 🧠 DECISIONLAB
+
+Subtitle:
+
+> **Simulate today. Decide better tomorrow.**
+
+Opening explanation:
+
+> "DecisionLab allows Panchayat decision-makers to compare possible interventions before implementation."
+
+---
+
+# 21. DECISIONLAB STEP 1 — SELECT PROBLEM
+
+Example:
+
+```text
+Select Problem
+
+[ Drainage – Ward 3 ▼ ]
+```
+
+Show:
+
+```text
+Current Risk: 82/100
+Recurring Reports: 18
+Affected Population: 420
+```
+
+---
+
+# 22. DECISIONLAB STEP 2 — AVAILABLE RESOURCES
+
+Allow:
+
+```text
+Available Budget
+₹50,000
+```
+
+Slider/input.
+
+Also:
+
+```text
+Implementation Time
+[ 15 days ]
+
+Available Workforce
+[ 10 workers ]
+```
+
+---
+
+# 23. DECISIONLAB STEP 3 — SELECT INTERVENTIONS
+
+Provide options:
+
+```text
+☐ Drain Cleaning
+
+☐ Drain Reconstruction
+
+☐ Additional Drainage Channel
+
+☐ Waste Removal Campaign
+
+☐ Streetlight Replacement
+
+☐ Water Supply Improvement
+```
+
+Allow multiple options.
+
+---
+
+# 24. DECISIONLAB STEP 4 — SIMULATION
+
+When user taps:
+
+# SIMULATE
+
+calculate estimated:
+
+```text
+Risk Reduction
+Recurrence Reduction
+People Benefited
+Cost Efficiency
+Implementation Feasibility
+```
+
+Use a transparent prototype model.
+
+---
+
+# 25. DECISIONLAB SCENARIO COMPARISON
+
+Show:
+
+```text
+                 OPTION A        OPTION B        OPTION C
+
+Action           Desilting       Reconstruction  No Action
+
+Cost             ₹35,000         ₹1,80,000       ₹0
+
+Risk Reduction   31%             67%             -24%
+
+Recurrence       7               4               23
+
+People Helped    250             390             0
+
+Time             3 days          30 days         -
+
+AI Score         78              91              21
+```
+
+Values must be marked:
+
+```text
+SIMULATED ESTIMATE
+```
+
+Never present these estimates as government-approved costs.
+
+---
+
+# 26. DECISIONLAB RECOMMENDATION
+
+Display a prominent recommendation:
+
+```text
+🏆 RECOMMENDED INTERVENTION
+
+Drain Reconstruction
+
+Decision Score:
+91 / 100
+```
+
+Reason:
+
+> "This option provides the highest estimated long-term risk reduction and population benefit, although it requires greater resources."
+
+Also show:
+
+```text
+Why?
+
+✓ High risk reduction
+✓ Strong recurrence reduction
+✓ High population benefit
+△ Higher estimated cost
+```
+
+---
+
+# 27. IMPACT-PER-RUPEE ANALYSIS
+
+This should be a major part of DecisionLab.
+
+Calculate:
+
+```text
+Estimated Impact per ₹1,000
+```
+
+Example:
+
+```text
+Desilting
+₹1,000 → 7.8 impact points
+
+Reconstruction
+₹1,000 → 5.1 impact points
+```
+
+Then allow the system to recommend:
+
+### Best Short-Term Value
+
+and:
+
+### Best Long-Term Impact
+
+These may be different.
+
+This is important because the cheapest intervention should not automatically be considered the best.
+
+---
+
+# 28. "NO ACTION" SCENARIO
+
+Always include:
+
+### What happens if nothing is done?
+
+Example:
+
+```text
+NO ACTION
+
+Estimated risk:
+82 → 91
+
+Estimated recurring issues:
+18 → 23
+
+Potentially affected:
+420 → 530
+```
+
+Label:
+
+```text
+MODELLED SCENARIO
+```
+
+This is one of the strongest visual parts of the project.
+
+---
+
+# 29. PREVENTIVE ACTION RECOMMENDATION
+
+After prediction, DecisionLab should suggest preventive actions.
+
+Example:
+
+```text
+PREVENTIVE PLAN
+
+Before monsoon:
+
+✓ Drain inspection
+✓ Desilting
+✓ Waste removal
+✓ School-area inspection
+✓ Emergency contact readiness
+```
+
+---
+
+# 30. DECISIONLAB RESULT REPORT
+
+Allow:
+
+```text
+Save Simulation
+```
+
+Then generate:
+
+```text
+CIVICNEXUS DECISION REPORT
+
+Problem:
+Drainage – Ward 3
+
+Current Risk:
+82
+
+Selected Budget:
+₹50,000
+
+Compared Interventions:
+3
+
+Recommended:
+Drain Reconstruction
+
+Reason:
+Highest estimated long-term impact
+
+Data:
+Prototype simulation
+```
+
+---
+
+# 31. RESOLVER MATCHING
+
+Create:
+
+### Who can help?
+
+Possible resolver types:
+
+- Panchayat
+- Government Department
+- NGO
+- CSR Partner
+- Charity
+- Community Organisation
+
+Do NOT automatically send everything to NGOs.
+
+Use:
+
+### Emergency Track
+
+Immediate emergency services.
+
+### Statutory Track
+
+Panchayat/government department primary.
+
+### Support Track
+
+NGO/CSR/charity/community support where appropriate.
+
+AI recommends.
+
+Human official approves.
+
+---
+
+# 32. RESOLVER SCORE
+
+Use:
+
+```text
+Match Score =
+0.30 × CategoryFit
++ 0.20 × GeographicCoverage
++ 0.20 × PastSuccess
++ 0.15 × ResponseSpeed
++ 0.10 × Capacity
++ 0.05 × Consent
+```
+
+Show explanation.
+
+Example:
+
+```text
+Best Match
+
+Education Support Organisation
+
+87%
+
+✓ Relevant expertise
+✓ Geographic coverage
+✓ Similar previous cases
+✓ Current capacity
+```
+
+For demo organisations:
+
+```text
+PROTOTYPE ORGANISATION
+```
+
+---
+
+# 33. EVIDENCE VERIFICATION
+
+Create:
+
+```text
+BEFORE
+↓
+WORK
+↓
+AFTER
+↓
+AI-ASSISTED CHECK
+↓
+PANCHAYAT VERIFICATION
+↓
+RESOLVED
+```
+
+Analyze:
+
+- image similarity
+- duplicate images
+- timestamps
+- GPS metadata if available
+
+Output:
+
+```text
+Evidence Confidence: 91%
+```
+
+Never say:
+
+> "AI proved the image is genuine."
+
+Instead:
+
+> "AI-assisted evidence confidence."
+
+Final approval remains with authorised officials.
+
+---
+
+# 34. CITIZEN MODE
+
+Create a Citizen Mode.
+
+Features:
+
+```text
+Report Problem
+My Reports
+Track Status
+Village Map
+Community Initiatives
+```
+
+Report form:
+
+```text
+Category
+Description
+Photo
+Location
+Ward
+Optional contact
+Consent
+```
+
+Status timeline:
+
+```text
+Submitted
+↓
+AI Analysed
+↓
+Prioritised
+↓
+Assigned
+↓
+In Progress
+↓
+Verification
+↓
+Resolved
+```
+
+---
+
+# 35. PANCHAYAT MODE
+
+Panchayat dashboard:
+
+```text
+Overview
+Priority Queue
+AI Recommendations
+DecisionLab
+Resolver Approvals
+Recurring Problems
+Hotspots
+Predictions
+Government Works
+Evidence Verification
+Reports
+```
+
+---
+
+# 36. PUBLIC TRANSPARENCY MODE
+
+Read-only dashboard.
+
+Display:
+
+- open issues
+- resolved issues
+- government works
+- development activity
+- hotspot statistics
+- aggregate performance
+- selected AI insights
+
+Do not show private citizen information.
+
+---
+
+# 37. GOVERNMENT WORKS
+
+Create:
+
+```text
+Government Works
+```
+
+Show public records where available:
+
+```text
+Work
+Category
+Location
+Financial Year
+Estimated/Tender Value
+Status
+Source
+```
+
+Clearly distinguish:
+
+```text
+Tender
+Approved
+In Progress
+Completed
+Unknown
+```
+
+Do not treat a tender as proof that work was completed.
+
+---
+
+# 38. DATA SOURCES SCREEN
+
+Create a dedicated page:
+
+# DATA TRANSPARENCY
+
+Display:
+
+```text
+Local Government Directory
+Official Government Source
+
+eGramSwaraj
+Official Government Source
+
+data.gov.in
+Official Government Source
+
+Government Public Records
+Official Government Source
+
+IMD
+Official Government Source
+
+PAI
+Official Government Source
+
+CIVICNEXUS Synthetic Complaints
+Prototype / Synthetic Data
+```
+
+Include source date/reference where available.
+
+---
+
+# 39. EMERGENCY HUB
+
+Create:
+
+```text
+Emergency & Official Contacts
+```
+
+Categories:
+
+- Ambulance
+- Police
+- Fire
+- Hospitals
+- Panchayat Office
+- Government Departments
+- Welfare Contacts
+
+Emergency issues should bypass normal resolver delays.
+
+Only use verified contact information.
+
+---
+
+# 40. OPTIONAL BOUNTY BOARD
+
+Keep this separate from normal grievance handling.
+
+Flow:
+
+```text
+Village Work Need
+↓
+AI Analysis
+↓
+Find Support
+↓
+NGO / CSR / Charity / Community
+↓
+Funding Status
+↓
+Bounty
+↓
+Worker
+↓
+Before/After Evidence
+↓
+Verification
+↓
+Reward
+```
+
+Possible statuses:
+
+```text
+Planned
+Funding Required
+Partner Required
+Approval Pending
+Funded
+Active
+Completed
+Verified
+```
+
+Do not assume Panchayat funds are automatically available.
+
+---
+
+# 41. REWARDS
+
+If a reward system already exists, keep it as a secondary feature.
+
+Do not make rewards the main innovation.
+
+Reward only:
+
+- verified citizen contribution
+- verified work
+- verified participation
+
+Maintain a transparent ledger.
+
+---
+
+# 42. MULTILINGUAL
+
+Support:
+
+```text
+English
+தமிழ்
+हिन्दी
+```
+
+Design translations using resource files.
+
+Important UI terminology should be translated properly rather than machine-translated at runtime.
+
+---
+
+# 43. VISUAL DESIGN
+
+The application must look like a professional government/civic technology product.
+
+Design:
+
+- modern
+- clean
+- minimal
+- accessible
+- professional
+- data-driven
+
+Use:
+
+- Material 3
+- cards
+- charts
+- maps
+- clear status badges
+- strong typography
+- subtle animations
+
+Avoid:
+
+- gaming UI
+- excessive gradients
+- excessive glassmorphism
+- clutter
+- unnecessary animations
+
+Primary visual identity:
+
+```text
+CIVIC
++
+INTELLIGENCE
++
+GOVERNANCE
+```
+
+Use a professional blue/green civic-tech visual language.
+
+---
+
+# 44. HOME SCREEN PRIORITY
+
+The home screen should immediately communicate:
+
+### What is happening?
+
+Problem statistics.
+
+### What needs attention?
+
+AI priority.
+
+### What might happen next?
+
+Predictive risk.
+
+### What can we do?
+
+DecisionLab.
+
+This four-part structure is essential.
+
+---
+
+# 45. TECHNICAL DATA MODEL
+
+Create local Room entities or equivalent:
+
+```text
+Panchayat
+Village
+Ward
+Issue
+IssueEvidence
+IssueCluster
+PriorityScore
+Prediction
+GovernmentWork
+Resolver
+ResolverAssignment
+DecisionScenario
+DecisionResult
+Verification
+DataSource
+EmergencyContact
+User
+```
+
+DecisionLab entities:
+
+```text
+DecisionScenario
+- id
+- problemId
+- budget
+- workforce
+- implementationTime
+- createdAt
+
+Intervention
+- id
+- name
+- estimatedCost
+- riskReduction
+- recurrenceReduction
+- populationBenefit
+- implementationDays
+
+SimulationResult
+- scenarioId
+- interventionId
+- riskBefore
+- riskAfter
+- recurrenceBefore
+- recurrenceAfter
+- peopleBenefited
+- impactPerRupee
+- decisionScore
+- recommendation
+```
+
+---
+
+# 46. BACKEND API
+
+Prepare API integration for:
+
+```text
+GET  /health
+
+GET  /api/panchayats
+GET  /api/panchayats/{id}
+
+GET  /api/issues
+POST /api/issues
+
+GET  /api/priority
+GET  /api/recurring-problems
+GET  /api/hotspots
+GET  /api/predictions
+
+GET  /api/works
+
+POST /api/resolver-match
+
+POST /api/evidence
+POST /api/evidence/analyse
+POST /api/verification
+
+POST /api/decisionlab/simulate
+GET  /api/decisionlab/scenarios
+GET  /api/decisionlab/scenarios/{id}
+
+GET /api/reports/village-priority
+
+GET /api/data-sources
+GET /api/emergency-contacts
+```
+
+---
+
+# 47. DECISIONLAB BACKEND
+
+Implement:
+
+```text
+POST /api/decisionlab/simulate
+```
+
+Input:
+
+```json
+{
+  "problem_id": "issue-001",
+  "budget": 50000,
+  "workforce": 10,
+  "implementation_days": 15,
+  "interventions": [
+    "desilting",
+    "reconstruction",
+    "no_action"
+  ]
+}
+```
+
+Return:
+
+```json
+{
+  "problem": "Drainage - Ward 3",
+  "current_risk": 82,
+  "results": [],
+  "recommended_intervention": "..."
+}
+```
+
+The model must be deterministic for the same input during the prototype.
+
+---
+
+# 48. EXPLAINABILITY
+
+Every AI result must have:
+
+```text
+RESULT
+WHY?
+DATA USED
+LIMITATIONS
+```
+
+Example:
+
+```text
+Risk: HIGH
+
+WHY?
+Recurring drainage reports increased
+during high-rainfall periods.
+
+DATA USED:
+Historical prototype issues + rainfall data.
+
+LIMITATION:
+This is an estimated prototype risk score.
+```
+
+This is very important for government technology.
+
+---
+
+# 49. DEMO MODE
+
+Create a prominent:
+
+# 🚀 START DEMO
+
+button.
+
+The demo should automatically demonstrate:
+
+### Step 1
+
+Ward 3 drainage problem.
+
+### Step 2
+
+AI classification.
+
+### Step 3
+
+Priority score 82.
+
+### Step 4
+
+Recurring problem detected.
+
+### Step 5
+
+Hotspot appears.
+
+### Step 6
+
+Predictive risk becomes HIGH.
+
+### Step 7
+
+Open DecisionLab.
+
+### Step 8
+
+Compare:
+
+```text
+Desilting
+Reconstruction
+No Action
+```
+
+### Step 9
+
+Show impact-per-rupee.
+
+### Step 10
+
+AI recommends an intervention.
+
+### Step 11
+
+Show resolver.
+
+### Step 12
+
+Show evidence verification.
+
+### Step 13
+
+Mark resolved.
+
+### Step 14
+
+Update Village Priority Report.
+
+The entire demonstration should take approximately **2–3 minutes**.
+
+---
+
+# 50. DEMO DATA
+
+Preload a realistic prototype dataset.
+
+Use approximately:
+
+```text
+300–500 synthetic issues
+```
+
+with patterns such as:
+
+```text
+Drainage
+Water
+Roads
+Waste
+Streetlights
+Sanitation
+```
+
+Create realistic seasonal/geographic patterns.
+
+Clearly label them:
+
+```text
+SYNTHETIC PROTOTYPE DATA
+```
+
+---
+
+# 51. NO FAKE GOVERNMENT CLAIMS
+
+Never say:
+
+❌ "This complaint came from Meri Panchayat."
+
+❌ "This data was scraped from Meri Panchayat."
+
+❌ "This is live government data" if it isn't.
+
+❌ "AI automatically makes government decisions."
+
+❌ "AI proves evidence authenticity."
+
+Instead:
+
+✅ "Official public government baseline data."
+
+✅ "CIVICNEXUS analysis."
+
+✅ "Synthetic prototype complaint data."
+
+✅ "AI-assisted decision support."
+
+✅ "Final decision remains with authorised officials."
+
+---
+
+# 52. PERFORMANCE
+
+The application must:
+
+- load quickly
+- avoid unnecessary API calls
+- cache dashboard data
+- paginate long lists
+- handle API failure
+- show loading states
+- show error states
+- work on mid-range Android devices
+
+Do not create an unnecessarily heavy application.
+
+---
+
+# 53. SECURITY
+
+Implement:
+
+- input validation
+- role-based access
+- secure API handling
+- no hard-coded secrets
+- safe image upload handling
+- environment variables for API keys
+
+Do not expose API keys in the APK.
+
+---
+
+# 54. FINAL APPLICATION STRUCTURE
+
+The final app should have approximately:
+
+```text
+CIVICNEXUS
+│
+├── Home
+│
+├── Problems
+│   ├── All Issues
+│   ├── Priority
+│   └── Recurring
+│
+├── Map
+│
+├── 🧠 DecisionLab
+│   ├── Select Problem
+│   ├── Select Resources
+│   ├── Select Intervention
+│   ├── Simulate
+│   ├── Compare
+│   ├── Impact/Rupee
+│   └── Recommendation
+│
+├── Reports
+│
+└── More
+    ├── Government Works
+    ├── Predictions
+    ├── Resolver Matching
+    ├── Evidence
+    ├── Emergency
+    ├── Data Sources
+    ├── Server
+    └── Settings
+```
+
+---
+
+# 55. BUILD REQUIREMENTS
+
+Do NOT stop at generating a design.
+
+You must:
+
+1. Create the complete Android project.
+2. Implement navigation.
+3. Implement screens.
+4. Implement local data.
+5. Implement API layer.
+6. Implement backend integration.
+7. Implement DecisionLab.
+8. Implement demo mode.
+9. Implement offline fallback.
+10. Implement server configuration.
+11. Implement charts.
+12. Implement maps.
+13. Implement AI analysis.
+14. Build the APK.
+15. Fix compilation errors.
+16. Test the application.
+17. Provide instructions for running it.
+
+---
+
+# 56. BUILD VALIDATION
+
+Before finishing, verify:
+
+```text
+[ ] Project compiles
+[ ] APK builds
+[ ] APK installs
+[ ] App launches
+[ ] Navigation works
+[ ] Home dashboard works
+[ ] Problem list works
+[ ] Map works
+[ ] DecisionLab works
+[ ] Simulation works
+[ ] Comparison works
+[ ] Recommendation works
+[ ] Backend connection works
+[ ] Server configuration works
+[ ] Offline/demo mode works
+[ ] Evidence screen works
+[ ] Reports work
+[ ] No fake "live" data claims
+```
+
+---
+
+# 57. IMPORTANT DEVELOPMENT BEHAVIOUR
+
+Before writing code:
+
+1. Inspect the entire project structure.
+2. Identify existing code.
+3. Reuse existing working components.
+4. Do not overwrite working functionality unnecessarily.
+5. Identify the current Android framework.
+6. Identify existing backend endpoints.
+7. Identify existing database/data files.
+8. Identify existing API configuration.
+9. Then implement the upgrade.
+
+If an existing feature already works, preserve it.
+
+Do NOT rebuild working functionality unnecessarily.
+
+---
+
+# 58. PRIORITY ORDER
+
+If development time becomes limited, implement features in this exact order:
+
+### PRIORITY 1
+
+🧠 DecisionLab
+
+### PRIORITY 2
+
+📊 Impact-per-Rupee comparison
+
+### PRIORITY 3
+
+🔮 Predictive Risk
+
+### PRIORITY 4
+
+🗺️ GIS Hotspots
+
+### PRIORITY 5
+
+🔄 Recurring Problem Detection
+
+### PRIORITY 6
+
+🤝 Resolver Matching
+
+### PRIORITY 7
+
+📸 Evidence Verification
+
+### PRIORITY 8
+
+Government Works
+
+### PRIORITY 9
+
+Citizen features
+
+### PRIORITY 10
+
+Optional Bounty/Rewards
+
+---
+
+# 59. FINAL EVALUATION STORY
+
+The evaluator should be able to understand the innovation in under one minute.
+
+Show:
+
+```text
+PROBLEM
+↓
+AI ANALYSIS
+↓
+PREDICTION
+↓
+DECISIONLAB
+↓
+COMPARE INTERVENTIONS
+↓
+IMPACT PER RUPEE
+↓
+BEST ACTION
+```
+
+Then say:
+
+> "Previous systems mainly helped Panchayats record and track problems. CIVICNEXUS adds a decision-intelligence layer. It not only identifies what is happening, but predicts what may happen and allows Panchayat decision-makers to simulate possible interventions before allocating resources."
+
+The most important screen for the evaluation is:
+
+# 🧠 DECISIONLAB
+
+Make it visually impressive, explainable, and fully functional.
+
+---
+
+# 60. FINAL OUTPUT
+
+After completing the build, provide:
+
+1. APK build result
+2. Project structure
+3. Backend setup instructions
+4. Android emulator instructions
+5. Physical phone instructions
+6. Server configuration instructions
+7. Demo instructions
+8. Test credentials if authentication exists
+9. API documentation
+10. Known limitations
+11. Future improvements
+
+Do not merely provide code snippets.
+
+Build the complete working CIVICNEXUS Android application.

@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">CIVICNEXUS</string>
+    <string name="app_subtitle">एआई-संचालित पूर्वानुमानित पंचायत शासन</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_problems">समस्याएं</string>
+    <string name="nav_map">GIS मानचित्र</string>
+    <string name="nav_decisionlab">DecisionLab</string>
+    <string name="nav_reports">रिपोर्ट्स</string>
+    <string name="nav_more">अधिक</string>
+
+    <string name="mode_panchayat">पंचायत</string>
+    <string name="mode_citizen">नागरिक</string>
+    <string name="mode_transparency">सार्वजनिक</string>
+
+    <string name="status_live">लाइव</string>
+    <string name="status_offline">डेमो / ऑफ़लाइन</string>
+    <string name="start_demo">डेमो शुरू करें</string>
+
+    <string name="decisionlab_title">CIVICNEXUS DecisionLab</string>
+    <string name="decisionlab_subtitle">आज सिमुलेट करें। कल बेहतर निर्णय लें।</string>
+    <string name="decisionlab_intro">DecisionLab पंचायत निर्णयकर्ताओं को कार्यान्वयन से पहले संभावित हस्तक्षेपों की तुलना करने में सक्षम बनाता है।</string>
+    <string name="btn_simulate">सिमुलेट करें</string>
+    <string name="btn_save_simulation">सिमुलेशन सहेजें</string>
+
+    <string name="label_official_data">आधिकारिक सार्वजनिक डेटा</string>
+    <string name="label_ai_analysis">CIVICNEXUS AI विश्लेषण</string>
+    <string name="label_synthetic_data">सिंथेटिक प्रोटोटाइप डेटा</string>
+    <string name="label_simulated_estimate">सिमुलेटेड अनुमान</string>
+    <string name="label_modelled_scenario">मॉडल किया गया परिदृश्य</string>
+
+    <string name="data_honesty_statement">CIVICNEXUS जहां उपलब्ध हो वहां सार्वजनिक आधिकारिक सरकारी आधारभूत डेटा का उपयोग करता है। व्यक्तिगत नागरिक शिकायत रिकॉर्ड खुले API के माध्यम से उपलब्ध नहीं हैं, इसलिए इस प्रोटोटाइप में दिखाए गए शिकायत रिकॉर्ड सिंथेटिक प्रदर्शन डेटा हैं।</string>
+    <string name="evaluation_story">CIVICNEXUS केवल एक शिकायत प्रबंधन ऐप नहीं है। यह पंचायत शासन के लिए एक निर्णय-बुद्धिमत्ता परत है जो समस्याओं का विश्लेषण, जोखिम का पूर्वानुमान और हस्तक्षेपों का सिमुलेशन करता है।</string>
+</resources>

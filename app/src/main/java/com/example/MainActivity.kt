@@ -1,0 +1,375 @@
+package com.example
+
+import android.content.res.Configuration
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.data.model.AppLanguage
+import com.example.ui.components.DemoBanner
+import com.example.ui.components.TopControlBar
+import com.example.ui.screens.*
+import com.example.ui.theme.CivicNexusTheme
+import com.example.ui.viewmodel.CivicNexusUiState
+import com.example.ui.viewmodel.CivicNexusViewModel
+import com.example.ui.viewmodel.Routes
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = (application as CivicNexusApp).container
+        setContent {
+            val viewModel: CivicNexusViewModel = viewModel(
+                factory = CivicNexusViewModel.Factory(container.repository)
+            )
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LocalizedContextWrapper(language = uiState.language) {
+                CivicNexusTheme {
+                    CivicNexusAppShell(
+                        uiState = uiState,
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalizedContextWrapper(
+    language: AppLanguage,
+    content: @Composable () -> Unit
+) {
+    val baseContext = LocalContext.current
+    val localizedContext = remember(baseContext, language) {
+        val locale = Locale(language.code)
+        val config = Configuration(baseContext.resources.configuration)
+        config.setLocale(locale)
+        baseContext.createConfigurationContext(config)
+    }
+    CompositionLocalProvider(LocalContext provides localizedContext) {
+        content()
+    }
+}
+
+private data class BottomTab(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CivicNexusAppShell(
+    uiState: CivicNexusUiState,
+    viewModel: CivicNexusViewModel
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.snackbarMessage) {
+        val msg = uiState.snackbarMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    val topTabs = listOf(
+        BottomTab(Routes.HOME, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+        BottomTab(Routes.PROBLEMS, R.string.nav_problems, Icons.Filled.ReportProblem, Icons.Outlined.ReportProblem, "nav_problems"),
+        BottomTab(Routes.MAP, R.string.nav_map, Icons.Filled.Map, Icons.Outlined.Map, "nav_map"),
+        BottomTab(Routes.DECISIONLAB, R.string.nav_decisionlab, Icons.Filled.Science, Icons.Outlined.Science, "nav_decisionlab"),
+        BottomTab(Routes.REPORTS, R.string.nav_reports, Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports"),
+        BottomTab(Routes.MORE, R.string.nav_more, Icons.Filled.Menu, Icons.Outlined.Menu, "nav_more")
+    )
+
+    val topTabRoutes = remember { topTabs.map { it.route }.toSet() }
+    val isSecondaryScreen = currentRoute !in topTabRoutes
+
+    fun navigateTopLevel(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    fun navigateToAny(route: String) {
+        if (route in topTabRoutes) {
+            navigateTopLevel(route)
+        } else {
+            navController.navigate(route) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                Column {
+                    if (isSecondaryScreen) {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = routeTitle(currentRoute),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(
+                                    onClick = { navController.popBackStack() },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                }
+                            }
+                        )
+                    } else {
+                        TopControlBar(
+                            panchayats = uiState.panchayats,
+                            activePanchayatId = uiState.activePanchayatId,
+                            activeRoleMode = uiState.roleMode,
+                            isLive = uiState.connectionStatus.isLive,
+                            onSelectPanchayat = viewModel::selectPanchayat,
+                            onSelectRoleMode = viewModel::switchRoleMode,
+                            onOpenServerSettings = { navigateToAny(Routes.SERVER) }
+                        )
+                    }
+                    DemoBanner(
+                        demoState = uiState.demoState,
+                        onPrevious = { viewModel.previousDemoStep(::navigateToAny) },
+                        onNext = { viewModel.nextDemoStep(::navigateToAny) },
+                        onExit = viewModel::stopDemo
+                    )
+                }
+            },
+            bottomBar = {
+                if (!useRail && !isSecondaryScreen) {
+                    NavigationBar(
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                    ) {
+                        topTabs.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                modifier = Modifier.testTag(tab.testTag)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail && !isSecondaryScreen) {
+                    NavigationRail {
+                        topTabs.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes), maxLines = 1) },
+                                modifier = Modifier.testTag(tab.testTag)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = Routes.HOME
+                    ) {
+                        composable(Routes.HOME) {
+                            HomeScreen(
+                                uiState = uiState,
+                                onNavigate = ::navigateToAny,
+                                onStartDemo = { viewModel.startDemo(::navigateToAny) },
+                                onOpenWard3InDecisionLab = {
+                                    val ward3 = uiState.issues.firstOrNull { it.id == "issue-001" }
+                                        ?: uiState.issues.firstOrNull()
+                                    if (ward3 != null) viewModel.openProblemInDecisionLab(ward3)
+                                    navigateTopLevel(Routes.DECISIONLAB)
+                                }
+                            )
+                        }
+                        composable(Routes.PROBLEMS) {
+                            ProblemsScreen(
+                                uiState = uiState,
+                                onUpdateFilter = viewModel::updateFilter,
+                                onSelectIssueDetail = viewModel::openIssueDetail,
+                                onSimulateInDecisionLab = { issue ->
+                                    viewModel.openProblemInDecisionLab(issue)
+                                    navigateTopLevel(Routes.DECISIONLAB)
+                                }
+                            )
+                        }
+                        composable(Routes.MAP) {
+                            MapScreen(
+                                uiState = uiState,
+                                onToggleLayer = viewModel::toggleGisLayer,
+                                onSelectHotspot = viewModel::selectHotspot,
+                                onOpenHotspotInDecisionLab = { cluster ->
+                                    val matching = uiState.issues.firstOrNull {
+                                        it.wardNumber == cluster.wardNumber && it.category == cluster.category
+                                    } ?: uiState.issues.firstOrNull()
+                                    if (matching != null) viewModel.openProblemInDecisionLab(matching)
+                                    navigateTopLevel(Routes.DECISIONLAB)
+                                }
+                            )
+                        }
+                        composable(Routes.DECISIONLAB) {
+                            DecisionLabScreen(
+                                uiState = uiState,
+                                onSelectProblem = viewModel::selectDecisionLabProblem,
+                                onBudgetChange = viewModel::updateDecisionLabBudget,
+                                onWorkforceChange = viewModel::updateDecisionLabWorkforce,
+                                onDaysChange = viewModel::updateDecisionLabDays,
+                                onToggleIntervention = viewModel::toggleIntervention,
+                                onRunSimulation = { viewModel.runSimulation(save = false) },
+                                onSaveSimulation = { viewModel.runSimulation(save = true) }
+                            )
+                        }
+                        composable(Routes.REPORTS) {
+                            ReportsScreen(
+                                uiState = uiState,
+                                onOpenDecisionLab = { navigateTopLevel(Routes.DECISIONLAB) }
+                            )
+                        }
+                        composable(Routes.MORE) {
+                            MoreHubScreen(
+                                uiState = uiState,
+                                onNavigate = ::navigateToAny
+                            )
+                        }
+                        composable(Routes.GOV_WORKS) {
+                            GovernmentWorksScreen(uiState = uiState)
+                        }
+                        composable(Routes.PREDICTIONS) {
+                            PredictionsScreen(uiState = uiState)
+                        }
+                        composable(Routes.RESOLVERS) {
+                            ResolversScreen(
+                                uiState = uiState,
+                                onApproveResolver = viewModel::approveResolver
+                            )
+                        }
+                        composable(Routes.EVIDENCE) {
+                            EvidenceScreen(
+                                uiState = uiState,
+                                onVerifyEvidence = viewModel::verifyEvidence
+                            )
+                        }
+                        composable(Routes.EMERGENCY) {
+                            EmergencyContactsScreen(uiState = uiState)
+                        }
+                        composable(Routes.DATA_SOURCES) {
+                            DataSourcesScreen(uiState = uiState)
+                        }
+                        composable(Routes.SERVER) {
+                            ServerConfigScreen(
+                                uiState = uiState,
+                                onTestConnection = viewModel::testServerConnection
+                            )
+                        }
+                        composable(Routes.SETTINGS) {
+                            SettingsScreen(
+                                uiState = uiState,
+                                onSelectLanguage = viewModel::switchLanguage
+                            )
+                        }
+                        composable(Routes.ABOUT) {
+                            AboutScreen()
+                        }
+                        composable(Routes.COMMUNITY_BOUNTY) {
+                            CommunityBountyScreen(uiState = uiState)
+                        }
+                        composable(Routes.CITIZEN_REPORT) {
+                            CitizenReportFormScreen(
+                                uiState = uiState,
+                                onSubmitReport = viewModel::submitCitizenReport,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun routeTitle(route: String): String = when (route) {
+    Routes.GOV_WORKS -> "Government Works"
+    Routes.PREDICTIONS -> "Predictive Risk Engine"
+    Routes.RESOLVERS -> "Resolver Matching"
+    Routes.EVIDENCE -> "Evidence Verification"
+    Routes.EMERGENCY -> "Emergency Contacts"
+    Routes.DATA_SOURCES -> "Data Transparency"
+    Routes.SERVER -> "Server Configuration"
+    Routes.SETTINGS -> "Settings & Language"
+    Routes.ABOUT -> "About CIVICNEXUS"
+    Routes.COMMUNITY_BOUNTY -> "Community Support"
+    Routes.CITIZEN_REPORT -> "Report a Problem"
+    else -> "CIVICNEXUS"
+}
