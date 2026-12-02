@@ -1,13 +1,15 @@
 package com.example.data.local
 
+import android.content.Context
 import com.example.data.model.*
+import com.example.domain.auth.PasswordHasher
 import com.example.domain.engine.*
 import kotlin.math.cos
 import kotlin.math.sin
 
 object SeedDataGenerator {
 
-    suspend fun seedIfEmpty(dao: CivicNexusDao) {
+    suspend fun seedIfEmpty(dao: CivicNexusDao, context: Context? = null) {
         if (dao.getPanchayatCount() > 0) return
 
         val now = System.currentTimeMillis()
@@ -25,7 +27,11 @@ object SeedDataGenerator {
                 centerLng = 80.1443,
                 officialPopulation = null, // Do not invent official census figure if unverified
                 wardCount = 8,
-                dataSourceNote = "Administrative hierarchy from LGD / Kundrathur Block baseline"
+                dataSourceNote = "Administrative hierarchy from LGD / Kundrathur Block baseline",
+                pincode = "600125",
+                status = "ACTIVE",
+                contactOffice = "Moulivakkam Panchayat Office, Kundrathur Block",
+                lastUpdatedDate = "2025-11-15"
             ),
             Panchayat(
                 id = "salamangalam",
@@ -38,7 +44,11 @@ object SeedDataGenerator {
                 centerLng = 80.0200,
                 officialPopulation = null,
                 wardCount = 6,
-                dataSourceNote = "LGD Village Code 629288 • Kundrathur Taluk, Kancheepuram District"
+                dataSourceNote = "LGD Village Code 629288 • Kundrathur Taluk, Kancheepuram District",
+                pincode = "601301",
+                status = "ACTIVE",
+                contactOffice = "Salamangalam Panchayat Office, Kundrathur Block",
+                lastUpdatedDate = "2025-11-15"
             )
         )
 
@@ -108,7 +118,13 @@ object SeedDataGenerator {
             reportedAtMillis = now - (18 * dayMs),
             reporterContactOptional = null,
             isEmergency = false,
-            provenance = DataProvenance.SYNTHETIC_PROTOTYPE.name
+            provenance = DataProvenance.SYNTHETIC_PROTOTYPE.name,
+            complaintCode = "CNX-MLV-2026-00001",
+            citizenId = "demo_citizen_mvk",
+            villageId = "v_mvk_1",
+            assignedResolverId = "res-01",
+            priorityApprovalStatus = "APPROVED",
+            priorityApprovedBy = "Panchayat Admin Demo"
         )
         issues += heroIssue
 
@@ -138,7 +154,16 @@ object SeedDataGenerator {
                 clusterId = "cluster_moulivakkam_w3_drainage",
                 reportedAtMillis = now - ((i * 5) * dayMs),
                 reporterContactOptional = null,
-                provenance = DataProvenance.SYNTHETIC_PROTOTYPE.name
+                provenance = DataProvenance.SYNTHETIC_PROTOTYPE.name,
+                complaintCode = "CNX-MLV-2026-${i.toString().padStart(5, '0')}",
+                citizenId = if (i % 2 == 0) "demo_citizen_mvk" else "demo_citizen_other",
+                villageId = "v_mvk_1",
+                assignedResolverId = when {
+                    i == 2 -> "res-01"
+                    i == 3 -> "res-04"
+                    i <= 5 -> "res-01"
+                    else -> null
+                }
             )
         }
 
@@ -225,7 +250,21 @@ object SeedDataGenerator {
                 reportedAtMillis = now - (daysPending * dayMs),
                 reporterContactOptional = null,
                 isEmergency = (cat == IssueCategory.SAFETY && idx % 29 == 0),
-                provenance = DataProvenance.SYNTHETIC_PROTOTYPE.name
+                provenance = DataProvenance.SYNTHETIC_PROTOTYPE.name,
+                complaintCode = "CNX-${if (isMoulivakkam) "MLV" else "SLM"}-2026-${idx.toString().padStart(5, '0')}",
+                citizenId = when {
+                    isMoulivakkam && idx == 19 -> "demo_citizen_mvk"
+                    !isMoulivakkam && idx == 231 -> "demo_citizen_slm"
+                    else -> "demo_citizen_other"
+                },
+                villageId = if (isMoulivakkam) "v_mvk_1" else "v_slm_1",
+                assignedResolverId = when {
+                    !isMoulivakkam && idx == 232 -> "res-02"
+                    !isMoulivakkam && idx == 233 -> "res-04"
+                    status == IssueStatus.ASSIGNED || status == IssueStatus.IN_PROGRESS -> if (isMoulivakkam) "res-01" else "res-02"
+                    else -> null
+                },
+                isSensitive = (idx == 20 || idx == 235)
             )
             val score = PriorityEngine.calculatePriority(draft)
             issues += draft.copy(priorityScore = score.totalScore)
@@ -260,6 +299,10 @@ object SeedDataGenerator {
                 estimatedValueInr = 450_000,
                 status = WorkStatus.TENDER.label,
                 sourceName = "eGramSwaraj / Public Tender Record",
+                sourceUrl = "https://egramswaraj.gov.in/",
+                sourceDate = "2025-10-12",
+                collectionDate = "2025-11-15",
+                dataType = DataProvenance.OFFICIAL_PUBLIC.name,
                 lat = 13.0249,
                 lng = 80.1446
             ),
@@ -274,6 +317,10 @@ object SeedDataGenerator {
                 estimatedValueInr = 320_000,
                 status = WorkStatus.IN_PROGRESS.label,
                 sourceName = "eGramSwaraj Public Action Plan",
+                sourceUrl = "https://egramswaraj.gov.in/",
+                sourceDate = "2025-09-04",
+                collectionDate = "2025-11-15",
+                dataType = DataProvenance.OFFICIAL_PUBLIC.name,
                 lat = 13.0185,
                 lng = 80.1421
             ),
@@ -288,6 +335,10 @@ object SeedDataGenerator {
                 estimatedValueInr = 210_000,
                 status = WorkStatus.COMPLETED.label,
                 sourceName = "eGramSwaraj Public Record",
+                sourceUrl = "https://egramswaraj.gov.in/",
+                sourceDate = "2025-03-22",
+                collectionDate = "2025-11-15",
+                dataType = DataProvenance.OFFICIAL_PUBLIC.name,
                 lat = 13.0235,
                 lng = 80.1462
             ),
@@ -302,6 +353,10 @@ object SeedDataGenerator {
                 estimatedValueInr = 380_000,
                 status = WorkStatus.APPROVED.label,
                 sourceName = "eGramSwaraj Public Action Plan",
+                sourceUrl = "https://egramswaraj.gov.in/",
+                sourceDate = "2025-08-19",
+                collectionDate = "2025-11-15",
+                dataType = DataProvenance.OFFICIAL_PUBLIC.name,
                 lat = 12.8721,
                 lng = 80.0218
             ),
@@ -316,6 +371,10 @@ object SeedDataGenerator {
                 estimatedValueInr = 275_000,
                 status = WorkStatus.UNKNOWN.label,
                 sourceName = "Government Public Record (Status Unconfirmed)",
+                sourceUrl = "https://data.gov.in/",
+                sourceDate = "2025-02-10",
+                collectionDate = "2025-11-15",
+                dataType = DataProvenance.OFFICIAL_PUBLIC.name,
                 lat = 12.8685,
                 lng = 80.0184
             )
@@ -333,6 +392,7 @@ object SeedDataGenerator {
                 responseSpeedScore = 0.84,
                 capacityScore = 0.82,
                 hasConsent = true,
+                isVerifiedOrg = true,
                 isPrototypeOrg = false
             ),
             Resolver(
@@ -346,6 +406,7 @@ object SeedDataGenerator {
                 responseSpeedScore = 0.78,
                 capacityScore = 0.86,
                 hasConsent = true,
+                isVerifiedOrg = true,
                 isPrototypeOrg = false
             ),
             Resolver(
@@ -359,6 +420,7 @@ object SeedDataGenerator {
                 responseSpeedScore = 0.96,
                 capacityScore = 0.85,
                 hasConsent = true,
+                isVerifiedOrg = true,
                 isPrototypeOrg = false
             ),
             Resolver(
@@ -372,6 +434,7 @@ object SeedDataGenerator {
                 responseSpeedScore = 0.81,
                 capacityScore = 0.75,
                 hasConsent = true,
+                isVerifiedOrg = true,
                 isPrototypeOrg = true
             ),
             Resolver(
@@ -385,6 +448,7 @@ object SeedDataGenerator {
                 responseSpeedScore = 0.82,
                 capacityScore = 0.84,
                 hasConsent = true,
+                isVerifiedOrg = true,
                 isPrototypeOrg = true
             ),
             Resolver(
@@ -398,6 +462,21 @@ object SeedDataGenerator {
                 responseSpeedScore = 0.74,
                 capacityScore = 0.88,
                 hasConsent = true,
+                isVerifiedOrg = true,
+                isPrototypeOrg = true
+            ),
+            Resolver(
+                id = "res-07",
+                name = "Unverified External Volunteer Network (Demo Filter)",
+                type = ResolverType.NGO.label,
+                track = ResolverTrack.SUPPORT.name,
+                categoriesCsv = "Drainage,Water,Waste",
+                panchayatsCsv = "moulivakkam",
+                pastSuccessRate = 0.95,
+                responseSpeedScore = 0.92,
+                capacityScore = 0.90,
+                hasConsent = true,
+                isVerifiedOrg = false,
                 isPrototypeOrg = true
             )
         )
@@ -408,7 +487,9 @@ object SeedDataGenerator {
                 name = "Local Government Directory (LGD)",
                 classification = "Official Government Source",
                 description = "Panchayat hierarchy, Block (Kundrathur), District (Kancheepuram), State (Tamil Nadu), and LGD codes (e.g., Salamangalam 629288).",
-                referenceDate = "Public Baseline 2025-26",
+                sourceUrl = "https://lgdirectory.gov.in/",
+                referenceDate = "2025-10-01",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.OFFICIAL_PUBLIC.name
             ),
             DataSourceRecord(
@@ -416,7 +497,9 @@ object SeedDataGenerator {
                 name = "eGramSwaraj Public Portal",
                 classification = "Official Government Source",
                 description = "Publicly accessible Panchayat development action plans, planned works, and asset categories.",
+                sourceUrl = "https://egramswaraj.gov.in/",
                 referenceDate = "FY 2024-25 / 2025-26",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.OFFICIAL_PUBLIC.name
             ),
             DataSourceRecord(
@@ -424,7 +507,9 @@ object SeedDataGenerator {
                 name = "data.gov.in Open Government Data",
                 classification = "Official Government Source",
                 description = "Public demographic, infrastructure, and rural governance open datasets.",
-                referenceDate = "Open Dataset Archive",
+                sourceUrl = "https://data.gov.in/",
+                referenceDate = "2025-09-30",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.OFFICIAL_PUBLIC.name
             ),
             DataSourceRecord(
@@ -432,7 +517,9 @@ object SeedDataGenerator {
                 name = "Government Public Tender Records",
                 classification = "Official Government Source",
                 description = "Publicly published tender notices and sanction estimates (tender status does not imply completion).",
-                referenceDate = "Public Records 2025-26",
+                sourceUrl = "https://tntenders.gov.in/",
+                referenceDate = "2025-10-12",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.OFFICIAL_PUBLIC.name
             ),
             DataSourceRecord(
@@ -440,7 +527,9 @@ object SeedDataGenerator {
                 name = "India Meteorological Department (IMD)",
                 classification = "Official Government Source",
                 description = "Seasonal Northeast Monsoon rainfall baselines for Kancheepuram District.",
-                referenceDate = "Seasonal Climatology",
+                sourceUrl = "https://mausam.imd.gov.in/",
+                referenceDate = "2025-11-01",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.OFFICIAL_PUBLIC.name
             ),
             DataSourceRecord(
@@ -448,7 +537,9 @@ object SeedDataGenerator {
                 name = "Panchayat Advancement Index (PAI)",
                 classification = "Official Government Source",
                 description = "Theme 8 (Panchayat with Good Governance) indicator framework and benchmarking structure.",
-                referenceDate = "PAI Framework",
+                sourceUrl = "https://pai.gov.in/",
+                referenceDate = "2025-06-15",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.OFFICIAL_PUBLIC.name
             ),
             DataSourceRecord(
@@ -456,7 +547,9 @@ object SeedDataGenerator {
                 name = "CIVICNEXUS Synthetic Complaints",
                 classification = "Prototype / Synthetic Data",
                 description = "360 simulated ward-level records constructed solely to demonstrate priority scoring, clustering, and DecisionLab simulation. Not sourced from Meri Panchayat.",
-                referenceDate = "Prototype Build v1.0",
+                sourceUrl = "local://prototype-seed-generator",
+                referenceDate = "2025-11-15",
+                collectionDate = "2025-11-15",
                 provenanceType = DataProvenance.SYNTHETIC_PROTOTYPE.name
             )
         )
@@ -513,7 +606,218 @@ object SeedDataGenerator {
             beforeUri = "drawable://img_evidence_before",
             workUri = null,
             afterUri = "drawable://img_evidence_after",
-            officialApproved = false
+            officialApproved = false,
+            context = context
+        )
+
+        // Salted prototype-only hashes for demo role switching (no real user passwords stored in source)
+        val demoMarkerHash = PasswordHasher.hashPassword("CIVICNEXUS_DEMO_ACCOUNT_ONLY")
+        val demoUsers = listOf(
+            UserProfile(
+                id = "demo_panchayat_admin_mvk",
+                displayName = "Panchayat Admin Demo (Moulivakkam)",
+                roleMode = UserRole.PANCHAYAT_ADMIN.name,
+                panchayatId = "moulivakkam",
+                panchayatName = "Moulivakkam",
+                verifiedPoints = 180,
+                email = "admin.moulivakkam@civicnexus.demo",
+                phone = "9000000101",
+                passwordHash = demoMarkerHash,
+                organizationName = "Moulivakkam Gram Panchayat",
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (30 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_panchayat_admin_slm",
+                displayName = "Panchayat Admin Demo (Salamangalam)",
+                roleMode = UserRole.PANCHAYAT_ADMIN.name,
+                panchayatId = "salamangalam",
+                panchayatName = "Salamangalam",
+                verifiedPoints = 160,
+                email = "admin.salamangalam@civicnexus.demo",
+                phone = "9000000102",
+                passwordHash = demoMarkerHash,
+                organizationName = "Salamangalam Gram Panchayat",
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (30 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_official_mvk",
+                displayName = "Panchayat Official Demo (Kundrathur)",
+                roleMode = UserRole.PANCHAYAT_OFFICIAL.name,
+                panchayatId = "moulivakkam",
+                panchayatName = "Moulivakkam",
+                verifiedPoints = 140,
+                email = "official.moulivakkam@civicnexus.demo",
+                phone = "9000000103",
+                passwordHash = demoMarkerHash,
+                organizationName = "Kundrathur Block Field Wing",
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (25 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_citizen_mvk",
+                displayName = "Citizen Demo (Ward 3 Resident)",
+                roleMode = UserRole.CITIZEN.name,
+                panchayatId = "moulivakkam",
+                panchayatName = "Moulivakkam",
+                villageId = "v_mvk_1",
+                verifiedPoints = 65,
+                email = "citizen.moulivakkam@civicnexus.demo",
+                phone = "9000000104",
+                passwordHash = demoMarkerHash,
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (20 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_citizen_slm",
+                displayName = "Citizen Demo (Salamangalam)",
+                roleMode = UserRole.CITIZEN.name,
+                panchayatId = "salamangalam",
+                panchayatName = "Salamangalam",
+                villageId = "v_slm_1",
+                verifiedPoints = 40,
+                email = "citizen.salamangalam@civicnexus.demo",
+                phone = "9000000105",
+                passwordHash = demoMarkerHash,
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (20 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_resolver_mvk",
+                displayName = "Resolver Dept Demo (Engineering Wing)",
+                roleMode = UserRole.RESOLVER_DEPT.name,
+                panchayatId = "moulivakkam",
+                panchayatName = "Moulivakkam",
+                verifiedPoints = 110,
+                email = "resolver.moulivakkam@civicnexus.demo",
+                phone = "9000000106",
+                passwordHash = demoMarkerHash,
+                organizationName = "Moulivakkam Gram Panchayat Engineering Wing",
+                serviceCategoriesCsv = "Drainage,Water,Roads,Infrastructure",
+                linkedResolverId = "res-01",
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (20 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_ngo_mvk",
+                displayName = "NGO / CSR Demo (Watershed Collective)",
+                roleMode = UserRole.NGO_CSR.name,
+                panchayatId = "moulivakkam",
+                panchayatName = "Moulivakkam",
+                verifiedPoints = 95,
+                email = "ngo.kundrathur@civicnexus.demo",
+                phone = "9000000107",
+                passwordHash = demoMarkerHash,
+                organizationName = "Kundrathur Watershed & Sanitation Collective",
+                registrationNumber = "TN-NGO-2021-0442",
+                serviceCategoriesCsv = "Drainage,Waste,Sanitation,Water",
+                linkedResolverId = "res-04",
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (18 * dayMs),
+                lastLoginAtMillis = now
+            ),
+            UserProfile(
+                id = "demo_super_admin",
+                displayName = "Super Admin Demo (System Governance)",
+                roleMode = UserRole.SUPER_ADMIN.name,
+                panchayatId = "moulivakkam",
+                panchayatName = "Moulivakkam",
+                verifiedPoints = 300,
+                email = "superadmin@civicnexus.demo",
+                phone = "9000000100",
+                passwordHash = demoMarkerHash,
+                organizationName = "CIVICNEXUS Multi-Panchayat Administration",
+                verificationStatus = VerificationStatus.VERIFIED.name,
+                accountStatus = AccountStatus.ACTIVE.name,
+                isDemoAccount = true,
+                createdAtMillis = now - (35 * dayMs),
+                lastLoginAtMillis = now
+            )
+        )
+
+        val initialAuditLogs = listOf(
+            AuditLogRecord(
+                id = "audit-seed-01",
+                panchayatId = "moulivakkam",
+                actorUserId = "demo_panchayat_admin_mvk",
+                actorName = "Panchayat Admin Demo (Moulivakkam)",
+                actorRole = UserRole.PANCHAYAT_ADMIN.label,
+                action = "APPROVED_PRIORITY",
+                recordType = "Issue",
+                recordId = "CNX-MLV-2026-00001",
+                previousStatus = "AI_SUGGESTED (82/100)",
+                newStatus = "APPROVED (82/100)",
+                notes = "Human-in-the-loop priority sign-off for Ward 3 stormwater drainage cluster",
+                timestampMillis = now - (2 * dayMs)
+            ),
+            AuditLogRecord(
+                id = "audit-seed-02",
+                panchayatId = "moulivakkam",
+                actorUserId = "demo_official_mvk",
+                actorName = "Panchayat Official Demo (Kundrathur)",
+                actorRole = UserRole.PANCHAYAT_OFFICIAL.label,
+                action = "ASSIGNED_RESOLVER",
+                recordType = "Issue",
+                recordId = "CNX-MLV-2026-00002",
+                previousStatus = "Prioritised",
+                newStatus = "Assigned (Moulivakkam Gram Panchayat Engineering Wing)",
+                notes = "Statutory track primary assignment",
+                timestampMillis = now - dayMs
+            )
+        )
+
+        val initialNotifications = listOf(
+            AppNotificationRecord(
+                id = "notif-mvk-01",
+                panchayatId = "moulivakkam",
+                targetUserId = null,
+                title = "Pre-Monsoon Drainage Inspection Advisory",
+                message = "Preventive culvert cleaning scheduled across Ward 3 & Ward 5 ahead of Northeast Monsoon.",
+                relatedIssueId = "issue-001",
+                isRead = false,
+                createdAtMillis = now - dayMs
+            ),
+            AppNotificationRecord(
+                id = "notif-mvk-02",
+                panchayatId = "moulivakkam",
+                targetUserId = "demo_citizen_mvk",
+                title = "Update on CNX-MLV-2026-00001",
+                message = "Your Ward 3 Stormwater Drainage report was AI-scored (82/100) and reviewed by Panchayat Administration.",
+                relatedIssueId = "issue-001",
+                isRead = false,
+                createdAtMillis = now - (12 * 3600_000L)
+            ),
+            AppNotificationRecord(
+                id = "notif-slm-01",
+                panchayatId = "salamangalam",
+                targetUserId = null,
+                title = "Salamangalam Lake Feeder Channel Desilting",
+                message = "Action plan approved under FY 2025-26 baseline works for Ward 2.",
+                relatedIssueId = null,
+                isRead = false,
+                createdAtMillis = now - dayMs
+            )
         )
 
         dao.insertPanchayats(panchayats)
@@ -531,11 +835,8 @@ object SeedDataGenerator {
         dao.insertDecisionScenario(initialSim.scenario)
         dao.insertDecisionResults(initialSim.results)
         dao.insertVerification(initialVerification)
-        dao.insertUserProfiles(
-            listOf(
-                UserProfile("user-panchayat", "Panchayat Official (Kundrathur)", AppRoleMode.PANCHAYAT.name, "moulivakkam", 120),
-                UserProfile("user-citizen", "Resident – Ward 3", AppRoleMode.CITIZEN.name, "moulivakkam", 45)
-            )
-        )
+        dao.insertUserProfiles(demoUsers)
+        dao.insertAuditLogs(initialAuditLogs)
+        dao.insertNotifications(initialNotifications)
     }
 }

@@ -94,14 +94,18 @@ fun ReportsScreen(
         }
 
         if (uiState.savedScenarios.isEmpty()) {
+            val canRunDecisionLab = uiState.authSession == null ||
+                com.example.data.model.Permission.RUN_DECISIONLAB in uiState.authSession.permissions
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("No saved DecisionLab simulations yet.", style = MaterialTheme.typography.titleSmall)
-                        Button(onClick = onOpenDecisionLab) {
-                            Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Run DecisionLab Simulation")
+                        if (canRunDecisionLab) {
+                            Button(onClick = onOpenDecisionLab) {
+                                Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Run DecisionLab Simulation")
+                            }
                         }
                     }
                 }

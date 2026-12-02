@@ -12,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -20,8 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.model.AppRoleMode
-import com.example.data.model.DataProvenance
+import com.example.data.model.*
 import com.example.ui.components.ProvenanceBadge
 import com.example.ui.components.RiskBadge
 import com.example.ui.components.SectionHeader
@@ -35,18 +33,55 @@ fun HomeScreen(
     onNavigate: (String) -> Unit,
     onStartDemo: () -> Unit,
     onOpenWard3InDecisionLab: () -> Unit,
+    onUpdateCaseStatus: (Issue, IssueStatus, String) -> Unit = { _, _, _ -> },
+    onSubmitCitizenFeedback: (Issue, Int, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    when (uiState.roleMode) {
-        AppRoleMode.CITIZEN -> CitizenHomeContent(uiState, onNavigate, modifier)
-        AppRoleMode.PUBLIC_TRANSPARENCY -> PublicTransparencyHomeContent(uiState, onNavigate, modifier)
-        AppRoleMode.PANCHAYAT -> PanchayatHomeContent(
-            uiState = uiState,
-            onNavigate = onNavigate,
-            onStartDemo = onStartDemo,
-            onOpenWard3InDecisionLab = onOpenWard3InDecisionLab,
-            modifier = modifier
-        )
+    val session = uiState.authSession
+    if (session != null) {
+        when (session.role) {
+            UserRole.CITIZEN -> CitizenHomeContent(
+                uiState = uiState,
+                onNavigate = onNavigate,
+                onSubmitFeedback = onSubmitCitizenFeedback,
+                modifier = modifier
+            )
+            UserRole.PUBLIC_VIEWER -> PublicTransparencyHomeContent(
+                uiState = uiState,
+                onNavigate = onNavigate,
+                modifier = modifier
+            )
+            UserRole.RESOLVER_DEPT, UserRole.NGO_CSR -> ResolverAndNgoDashboard(
+                uiState = uiState,
+                onUpdateCaseStatus = onUpdateCaseStatus,
+                onNavigate = onNavigate,
+                modifier = modifier
+            )
+            UserRole.PANCHAYAT_ADMIN, UserRole.PANCHAYAT_OFFICIAL, UserRole.SUPER_ADMIN -> PanchayatHomeContent(
+                uiState = uiState,
+                onNavigate = onNavigate,
+                onStartDemo = onStartDemo,
+                onOpenWard3InDecisionLab = onOpenWard3InDecisionLab,
+                modifier = modifier
+            )
+        }
+    } else {
+        when (uiState.roleMode) {
+            AppRoleMode.CITIZEN -> CitizenHomeContent(
+                uiState = uiState,
+                onNavigate = onNavigate,
+                onSubmitFeedback = onSubmitCitizenFeedback,
+                modifier = modifier
+            )
+            AppRoleMode.PUBLIC_TRANSPARENCY -> PublicTransparencyHomeContent(uiState, onNavigate, modifier)
+            AppRoleMode.PANCHAYAT -> PanchayatHomeContent(
+                uiState = uiState,
+                onNavigate = onNavigate,
+                onStartDemo = onStartDemo,
+                onOpenWard3InDecisionLab = onOpenWard3InDecisionLab,
+                modifier = modifier
+            )
+        }
     }
 }
 
@@ -62,12 +97,35 @@ private fun PanchayatHomeContent(
     val topCluster = uiState.clusters.firstOrNull()
     val topPrediction = uiState.predictions.firstOrNull()
     val topIssue = uiState.issues.firstOrNull()
+    val session = uiState.authSession
+    val canRunDecisionLab = session == null || Permission.RUN_DECISIONLAB in session.permissions
+    val canManageUsers = session != null && (Permission.MANAGE_USERS in session.permissions || Permission.MANAGE_PANCHAYATS in session.permissions)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (session != null && session.verificationStatus != VerificationStatus.VERIFIED) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = RiskMediumBg)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Account Verification Pending",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = RiskMediumColor
+                        )
+                        Text(
+                            text = "Read-only governance view active. Priority approval, resolver assignment, and administrative mutations require verification by Panchayat/Super Admin.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = RiskMediumColor
+                        )
+                    }
+                }
+            }
+        }
+
         // Hero Banner + Start Demo CTA
         item {
             Card(
@@ -133,16 +191,49 @@ private fun PanchayatHomeContent(
                                 Spacer(Modifier.width(6.dp))
                                 Text("START DEMO", fontWeight = FontWeight.Bold)
                             }
-                            FilledTonalButton(
-                                onClick = { onNavigate(Routes.DECISIONLAB) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("home_open_decisionlab_button")
+                            if (canRunDecisionLab) {
+                                FilledTonalButton(
+                                    onClick = { onNavigate(Routes.DECISIONLAB) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("home_open_decisionlab_button")
+                                ) {
+                                    Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("DecisionLab")
+                                }
+                            }
+                        }
+
+                        // Quick Panchayat Governance Shortcuts
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onNavigate(Routes.PANCHAYAT_PROFILE) },
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("DecisionLab")
+                                Text("Panchayat Profile", style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (canManageUsers) {
+                                OutlinedButton(
+                                    onClick = { onNavigate(Routes.USER_MANAGEMENT) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        if (session?.role == UserRole.SUPER_ADMIN) "Panchayats & Users" else "Verify Staff/NGOs",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { onNavigate(Routes.AUDIT_LOGS) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Audit Trail", style = MaterialTheme.typography.labelSmall)
+                                }
                             }
                         }
                     }
@@ -324,7 +415,7 @@ private fun PanchayatHomeContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(topIssue.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Priority ${topIssue.priorityScore}/100 • Affected: ${topIssue.peopleAffected}",
+                                    "Priority ${topIssue.priorityScore}/100 (${topIssue.priorityApprovalStatus}) • Affected: ${topIssue.peopleAffected}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -380,47 +471,49 @@ private fun PanchayatHomeContent(
             }
         }
 
-        // Part 4: What can we do? (DecisionLab Flagship Card)
-        item {
-            SectionHeader(
-                title = "4. What can we do?",
-                subtitle = "Simulate interventions before allocating Panchayat funds",
-                provenance = DataProvenance.SIMULATED_ESTIMATE
-            )
-            Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CivicBluePrimary)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Part 4: What can we do? (DecisionLab Flagship Card — visible only to authorized DecisionLab roles)
+        if (canRunDecisionLab) {
+            item {
+                SectionHeader(
+                    title = "4. What can we do?",
+                    subtitle = "Simulate interventions before allocating Panchayat funds",
+                    provenance = DataProvenance.SIMULATED_ESTIMATE
+                )
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = CivicBluePrimary)
                 ) {
-                    Text(
-                        text = "CIVICNEXUS DecisionLab",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Text(
-                        text = "\"What happens if the Panchayat takes this action?\" Compare Desilting vs. Reconstruction vs. No Action, Impact per ₹1,000, and long-term risk reduction.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                    )
-                    Button(
-                        onClick = onOpenWard3InDecisionLab,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimary,
-                            contentColor = CivicBluePrimary
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("launch_decisionlab_ward3")
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Science, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Simulate Ward 3 Intervention", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "CIVICNEXUS DecisionLab",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Text(
+                            text = "\"What happens if the Panchayat takes this action?\" Compare Desilting vs. Reconstruction vs. No Action, Impact per ₹1,000, and long-term risk reduction.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
+                        )
+                        Button(
+                            onClick = onOpenWard3InDecisionLab,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.onPrimary,
+                                contentColor = CivicBluePrimary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("launch_decisionlab_ward3")
+                        ) {
+                            Icon(Icons.Default.Science, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Simulate Ward 3 Intervention", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

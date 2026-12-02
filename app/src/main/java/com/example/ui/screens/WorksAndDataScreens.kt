@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -49,6 +49,8 @@ fun GovernmentWorksScreen(
             )
         }
         items(uiState.works, key = { it.id }) { work ->
+            val workProv = runCatching { DataProvenance.valueOf(work.dataType) }
+                .getOrDefault(DataProvenance.OFFICIAL_PUBLIC)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -56,6 +58,7 @@ fun GovernmentWorksScreen(
                         Spacer(Modifier.width(8.dp))
                         RiskBadge(work.status)
                     }
+                    ProvenanceBadge(workProv)
                     Text("${work.category} • ${work.locationLabel} • FY ${work.financialYear}", style = MaterialTheme.typography.bodySmall)
                     Text(
                         "Est./Tender Value: ₹${DecisionLabSimulator.formatInr(work.estimatedValueInr.toInt())}",
@@ -64,6 +67,16 @@ fun GovernmentWorksScreen(
                         color = CivicBluePrimary
                     )
                     Text("Source: ${work.sourceName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "URL: ${work.sourceUrl}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CivicBluePrimary
+                    )
+                    Text(
+                        "Source Date: ${work.sourceDate} • Collected: ${work.collectionDate}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -118,7 +131,12 @@ fun DataSourcesScreen(
                     }
                     Text(source.classification, style = MaterialTheme.typography.labelMedium, color = CivicBluePrimary)
                     Text(source.description, style = MaterialTheme.typography.bodySmall)
-                    Text("Reference: ${source.referenceDate}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Source URL: ${source.sourceUrl}", style = MaterialTheme.typography.labelSmall, color = CivicBluePrimary)
+                    Text(
+                        "Source Date: ${source.referenceDate} • Collected: ${source.collectionDate}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -162,7 +180,7 @@ fun EmergencyContactsScreen(
                     }
                     FilledTonalButton(
                         onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phoneNumber}"))
+                            val intent = Intent(Intent.ACTION_DIAL, "tel:${contact.phoneNumber}".toUri())
                             context.startActivity(intent)
                         },
                         modifier = Modifier.heightIn(min = 48.dp)

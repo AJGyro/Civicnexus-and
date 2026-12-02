@@ -21,7 +21,8 @@ class AppContainer(application: Application) {
         dao = database.dao(),
         settings = settings,
         api = api,
-        baseUrlInterceptor = baseUrlInterceptor
+        baseUrlInterceptor = baseUrlInterceptor,
+        appContext = application.applicationContext
     )
 }
 

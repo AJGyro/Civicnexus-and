@@ -20,4 +20,13 @@ object Routes {
     const val ABOUT = "about"
     const val COMMUNITY_BOUNTY = "community_bounty"
     const val CITIZEN_REPORT = "citizen_report"
+
+    // Multi-role Auth & Governance Administration routes
+    const val LOGIN = "login"
+    const val REGISTER = "register"
+    const val PROFILE = "profile"
+    const val PANCHAYAT_PROFILE = "panchayat_profile"
+    const val AUDIT_LOGS = "audit_logs"
+    const val NOTIFICATIONS = "notifications"
+    const val USER_MANAGEMENT = "user_management"
 }

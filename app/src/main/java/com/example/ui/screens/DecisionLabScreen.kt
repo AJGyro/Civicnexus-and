@@ -469,7 +469,129 @@ fun DecisionLabScreen(
                 }
             }
 
-            // Preventive Plan + Explainability + Save Report
+            // Financial Feasibility Thresholds & Budget Sensitivity Analysis
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("decisionlab_sensitivity_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SectionHeader(
+                            title = "Budget Sensitivity & Feasibility Analysis",
+                            subtitle = "How recommendations and financial feasibility change across Panchayat budget levels",
+                            provenance = DataProvenance.SIMULATED_ESTIMATE
+                        )
+
+                        Text(
+                            "Financial Feasibility Thresholds (at current budget ₹${DecisionLabSimulator.formatInr(dl.budgetInr)})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = CivicBluePrimary
+                        )
+                        bundle.feasibilityThresholds.forEach { threshold ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = threshold.interventionName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (threshold.isFeasibleAtSelectedBudget) {
+                                        "Feasible at ₹${DecisionLabSimulator.formatInr(threshold.requiredBudgetInr)}"
+                                    } else {
+                                        "Needs ₹${DecisionLabSimulator.formatInr(threshold.requiredBudgetInr)} (+₹${DecisionLabSimulator.formatInr(threshold.fundingGapInr)})"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (threshold.isFeasibleAtSelectedBudget) RiskLowColor else CivicAmberTertiary
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        Text(
+                            "Sensitivity Across Budget Levels (Short-Term vs Long-Term)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = CivicBluePrimary
+                        )
+                        bundle.sensitivityAnalysis.forEach { point ->
+                            val isCurrentBudget = point.budgetInr == dl.budgetInr
+                            Surface(
+                                color = if (isCurrentBudget) {
+                                    CivicBlueContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = if (isCurrentBudget) {
+                                                "₹${DecisionLabSimulator.formatInr(point.budgetInr)} (Selected)"
+                                            } else {
+                                                "₹${DecisionLabSimulator.formatInr(point.budgetInr)}"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isCurrentBudget) CivicBluePrimary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${point.feasibleCount} feasible",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (point.feasibleCount > 0) CivicEmeraldSecondary else RiskHighColor,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = "Short-Term Value: ${point.bestShortTermName}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        text = "Long-Term Impact: ${point.bestLongTermName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CivicBluePrimary
+                                    )
+                                    if (point.feasibleInterventions.isNotEmpty()) {
+                                        Text(
+                                            text = "Within budget: ${point.feasibleInterventions.joinToString(", ")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "No selected intervention fits within this budget alone; phased funding required.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = RiskHighColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Preventive Plan + Assumptions + Explainability + Save Report
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -485,6 +607,29 @@ fun DecisionLabScreen(
                                 Icon(Icons.Default.CheckCircleOutline, contentDescription = null, tint = CivicEmeraldSecondary, modifier = Modifier.size(16.dp))
                                 Text(step, style = MaterialTheme.typography.bodySmall)
                             }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("decisionlab_assumptions_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SectionHeader(
+                            title = "Model Assumptions & Scope",
+                            subtitle = "Explicit assumptions behind this what-if simulation",
+                            provenance = DataProvenance.SIMULATED_ESTIMATE
+                        )
+                        bundle.assumptions.forEach { assumption ->
+                            Text("• $assumption", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

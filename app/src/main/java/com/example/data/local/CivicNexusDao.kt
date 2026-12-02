@@ -130,6 +130,87 @@ interface CivicNexusDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUserProfiles(items: List<UserProfile>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUserProfile(item: UserProfile)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPanchayat(item: Panchayat)
+
+    @Query("SELECT * FROM panchayats WHERE id = :panchayatId LIMIT 1")
+    suspend fun getPanchayatById(panchayatId: String): Panchayat?
+
+    @Query("UPDATE panchayats SET status = :status WHERE id = :panchayatId")
+    suspend fun updatePanchayatStatus(panchayatId: String, status: String)
+
+    @Query("SELECT * FROM villages WHERE panchayatId = :panchayatId ORDER BY name ASC")
+    fun getVillagesForPanchayat(panchayatId: String): Flow<List<Village>>
+
+    @Query("SELECT * FROM users ORDER BY createdAtMillis DESC")
+    fun getAllUsers(): Flow<List<UserProfile>>
+
+    @Query("SELECT * FROM users WHERE panchayatId = :panchayatId ORDER BY createdAtMillis DESC")
+    fun getUsersForPanchayat(panchayatId: String): Flow<List<UserProfile>>
+
+    @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
+    suspend fun getUserById(userId: String): UserProfile?
+
+    @Query("SELECT * FROM users WHERE LOWER(email) = LOWER(:identifier) OR phone = :identifier LIMIT 1")
+    suspend fun findUserByEmailOrPhone(identifier: String): UserProfile?
+
+    @Query("SELECT * FROM users WHERE isDemoAccount = 1 AND roleMode = :role AND panchayatId = :panchayatId LIMIT 1")
+    suspend fun findDemoUserByRoleAndPanchayat(role: String, panchayatId: String): UserProfile?
+
+    @Query("SELECT * FROM users WHERE isDemoAccount = 1 AND roleMode = :role LIMIT 1")
+    suspend fun findFirstDemoUserByRole(role: String): UserProfile?
+
+    @Query("UPDATE users SET lastLoginAtMillis = :timestamp WHERE id = :userId")
+    suspend fun updateLastLogin(userId: String, timestamp: Long)
+
+    @Query("UPDATE users SET verificationStatus = :verificationStatus, accountStatus = :accountStatus WHERE id = :userId")
+    suspend fun updateUserVerificationAndStatus(userId: String, verificationStatus: String, accountStatus: String)
+
+    @Query("SELECT COUNT(*) FROM issues WHERE panchayatId = :panchayatId")
+    suspend fun getIssueCountForPanchayat(panchayatId: String): Int
+
     @Query("UPDATE issues SET status = :newStatus WHERE id = :issueId")
     suspend fun updateIssueStatus(issueId: String, newStatus: String)
+
+    @Query("UPDATE issues SET assignedResolverId = :resolverId, status = :newStatus WHERE id = :issueId")
+    suspend fun updateIssueAssignment(issueId: String, resolverId: String, newStatus: String)
+
+    @Query("UPDATE issues SET priorityScore = :priorityScore, priorityApprovalStatus = :approvalStatus, priorityApprovedBy = :approvedBy WHERE id = :issueId")
+    suspend fun updateIssuePriorityApproval(issueId: String, priorityScore: Int, approvalStatus: String, approvedBy: String)
+
+    @Query("UPDATE issues SET citizenFeedback = :feedback, citizenRating = :rating WHERE id = :issueId")
+    suspend fun updateIssueFeedback(issueId: String, feedback: String, rating: Int)
+
+    @Query("UPDATE issues SET syncStatus = :syncStatus WHERE id = :issueId")
+    suspend fun updateIssueSyncStatus(issueId: String, syncStatus: String)
+
+    @Query("SELECT * FROM issues WHERE syncStatus = 'QUEUED_OFFLINE'")
+    suspend fun getQueuedOfflineIssues(): List<Issue>
+
+    @Query("SELECT * FROM audit_logs ORDER BY timestampMillis DESC")
+    fun getAllAuditLogs(): Flow<List<AuditLogRecord>>
+
+    @Query("SELECT * FROM audit_logs WHERE panchayatId = :panchayatId ORDER BY timestampMillis DESC")
+    fun getAuditLogsForPanchayat(panchayatId: String): Flow<List<AuditLogRecord>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAuditLog(item: AuditLogRecord)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAuditLogs(items: List<AuditLogRecord>)
+
+    @Query("SELECT * FROM notifications WHERE panchayatId = :panchayatId AND (targetUserId IS NULL OR targetUserId = :userId) ORDER BY createdAtMillis DESC")
+    fun getNotificationsForUser(panchayatId: String, userId: String): Flow<List<AppNotificationRecord>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNotification(item: AppNotificationRecord)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNotifications(items: List<AppNotificationRecord>)
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE id = :notificationId")
+    suspend fun markNotificationRead(notificationId: String)
 }

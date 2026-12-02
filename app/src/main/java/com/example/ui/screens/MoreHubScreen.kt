@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.model.UserRole
+import com.example.domain.auth.AccessPolicy
 import com.example.ui.viewmodel.CivicNexusUiState
 import com.example.ui.viewmodel.Routes
 
@@ -32,12 +35,20 @@ fun MoreHubScreen(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val menuItems = listOf(
+    val session = uiState.authSession
+    val allItems = listOf(
+        MoreMenuItem(
+            Routes.PANCHAYAT_PROFILE,
+            "Panchayat Profile & Sources",
+            "${uiState.activePanchayat?.name ?: "Moulivakkam"} • LGD ${uiState.activePanchayat?.lgdCode ?: "-"}",
+            Icons.Outlined.AccountBalance,
+            "more_panchayat_profile"
+        ),
         MoreMenuItem(
             Routes.PREDICTIONS,
             "Predictive Risk Engine",
             "${uiState.predictions.size} 30-day seasonal & moving-average forecasts",
-            Icons.Outlined.TrendingUp,
+            Icons.AutoMirrored.Outlined.TrendingUp,
             "more_predictions"
         ),
         MoreMenuItem(
@@ -58,7 +69,7 @@ fun MoreHubScreen(
             Routes.GOV_WORKS,
             "Government Works",
             "${uiState.works.size} public baseline works (Tender vs Completed)",
-            Icons.Outlined.AccountBalance,
+            Icons.Outlined.Construction,
             "more_gov_works"
         ),
         MoreMenuItem(
@@ -67,6 +78,27 @@ fun MoreHubScreen(
             "Official baseline vs synthetic prototype provenance",
             Icons.Outlined.Policy,
             "more_data_sources"
+        ),
+        MoreMenuItem(
+            Routes.USER_MANAGEMENT,
+            if (session?.role == UserRole.SUPER_ADMIN) "Panchayat & User Admin" else "Staff & Partner Verification",
+            "Create Panchayats & approve Official / Resolver / NGO accounts",
+            Icons.Outlined.AdminPanelSettings,
+            "more_user_management"
+        ),
+        MoreMenuItem(
+            Routes.AUDIT_LOGS,
+            "Governance Audit Trail",
+            "${uiState.auditLogs.size} chronological accountability records",
+            Icons.Outlined.History,
+            "more_audit_logs"
+        ),
+        MoreMenuItem(
+            Routes.NOTIFICATIONS,
+            "Notifications",
+            "${uiState.unreadNotificationsCount} unread alerts",
+            Icons.Outlined.Notifications,
+            "more_notifications"
         ),
         MoreMenuItem(
             Routes.EMERGENCY,
@@ -81,6 +113,13 @@ fun MoreHubScreen(
             "${uiState.serverUrl} • ${if (uiState.connectionStatus.isLive) "LIVE" else "DEMO / OFFLINE"}",
             Icons.Outlined.Dns,
             "more_server"
+        ),
+        MoreMenuItem(
+            Routes.PROFILE,
+            "My Account & Role",
+            "${session?.displayName ?: "Profile"} • ${session?.role?.label ?: "Switch / Sign Out"}",
+            Icons.Outlined.AccountCircle,
+            "more_profile"
         ),
         MoreMenuItem(
             Routes.SETTINGS,
@@ -105,12 +144,22 @@ fun MoreHubScreen(
         )
     )
 
+    val visibleItems = allItems.filter { item ->
+        if (item.route == Routes.NOTIFICATIONS && session?.role == UserRole.PUBLIC_VIEWER) {
+            false
+        } else if (session == null) {
+            true
+        } else {
+            AccessPolicy.canAccessRoute(session, item.route)
+        }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(menuItems) { item ->
+        items(visibleItems) { item ->
             Card(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -7,6 +7,8 @@ import com.example.data.local.SettingsDataStore
 import com.example.data.model.*
 import com.example.data.repository.CivicNexusRepository
 import com.example.data.repository.ConnectionStatus
+import com.example.data.repository.GovernanceMutationResult
+import com.example.domain.auth.*
 import com.example.domain.engine.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -41,9 +43,22 @@ data class DemoState(
         get() = if (isActive) DemoScript.steps.getOrNull(currentStepIndex) else null
 }
 
+data class AuthUiState(
+    val isCheckingSession: Boolean = true,
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val infoMessage: String? = null,
+    val pendingOtpUserId: String? = null,
+    val pendingOtpHint: String? = null,
+    val simulatedOtpCode: String? = null
+)
+
 data class CivicNexusUiState(
+    val authSession: AuthSession? = null,
+    val authUiState: AuthUiState = AuthUiState(),
     val activePanchayatId: String = "moulivakkam",
     val panchayats: List<Panchayat> = emptyList(),
+    val villages: List<Village> = emptyList(),
     val wards: List<Ward> = emptyList(),
     val issues: List<Issue> = emptyList(),
     val priorityScores: Map<String, PriorityScoreRecord> = emptyMap(),
@@ -58,6 +73,11 @@ data class CivicNexusUiState(
     val dataSources: List<DataSourceRecord> = emptyList(),
     val emergencyContacts: List<EmergencyContact> = emptyList(),
     val communityInitiatives: List<CommunityInitiative> = emptyList(),
+    val auditLogs: List<AuditLogRecord> = emptyList(),
+    val notifications: List<AppNotificationRecord> = emptyList(),
+    val managedUsers: List<UserProfile> = emptyList(),
+    val syncStatus: SyncStatus = SyncStatus.OFFLINE,
+    val pendingSyncCount: Int = 0,
     val roleMode: AppRoleMode = AppRoleMode.PANCHAYAT,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val serverUrl: String = SettingsDataStore.DEFAULT_SERVER_URL,
@@ -84,8 +104,38 @@ data class CivicNexusUiState(
 
     val totalPopulationAffected: Int
         get() = issues.filter { it.status != IssueStatus.RESOLVED.displayName }.sumOf { it.peopleAffected }
+
+    val unreadNotificationsCount: Int
+        get() = notifications.count { !it.isRead }
+
+    val myCitizenIssues: List<Issue>
+        get() {
+            val uid = authSession?.userId ?: return emptyList()
+            return issues.filter { it.citizenId == uid }
+        }
+
+    val assignedCases: List<Issue>
+        get() {
+            val session = authSession ?: return emptyList()
+            val resolverId = session.linkedResolverId
+            return if (resolverId != null) {
+                issues.filter { it.assignedResolverId == resolverId }
+            } else {
+                issues.filter {
+                    it.status in listOf(
+                        IssueStatus.ASSIGNED.displayName,
+                        IssueStatus.IN_PROGRESS.displayName,
+                        IssueStatus.VERIFICATION.displayName
+                    )
+                }
+            }
+        }
+
+    val canSwitchPanchayat: Boolean
+        get() = AccessPolicy.canSwitchPanchayat(authSession)
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class CivicNexusViewModel(
     private val repository: CivicNexusRepository
 ) : ViewModel() {
@@ -97,15 +147,39 @@ class CivicNexusViewModel(
     private val enabledLayers = MutableStateFlow(GisLayer.entries.toSet())
     private val selectedHotspot = MutableStateFlow<IssueCluster?>(null)
     private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val authUiState = MutableStateFlow(AuthUiState(isCheckingSession = true))
 
-    private val activePanchayatId = repository.activePanchayatIdFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "moulivakkam")
+    private val persistedSession = repository.persistedSessionFlow
+        .onEach {
+            if (authUiState.value.isCheckingSession) {
+                authUiState.update { state -> state.copy(isCheckingSession = false) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val scopedIssues = activePanchayatId.flatMapLatest { id ->
-        repository.issuesForPanchayat(id)
+    private val activePanchayatId = combine(
+        repository.activePanchayatIdFlow,
+        persistedSession
+    ) { savedId, session ->
+        if (session != null && !AccessPolicy.canSwitchPanchayat(session)) {
+            session.panchayatId
+        } else {
+            savedId
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, "moulivakkam")
+
+    private val scopedIssues = combine(
+        activePanchayatId.flatMapLatest { id -> repository.issuesForPanchayat(id) },
+        persistedSession
+    ) { issues, session ->
+        repository.filterIssuesForSession(issues, session)
     }
+
     private val scopedWards = activePanchayatId.flatMapLatest { id ->
         repository.wardsForPanchayat(id)
+    }
+    private val scopedVillages = activePanchayatId.flatMapLatest { id ->
+        repository.villagesForPanchayat(id)
     }
     private val scopedClusters = activePanchayatId.flatMapLatest { id ->
         repository.clustersForPanchayat(id)
@@ -118,6 +192,23 @@ class CivicNexusViewModel(
     }
     private val scopedInitiatives = activePanchayatId.flatMapLatest { id ->
         repository.communityInitiatives(id)
+    }
+    private val scopedAuditLogs = persistedSession.flatMapLatest { session ->
+        repository.auditLogsForSession(session)
+    }
+    private val scopedNotifications = combine(activePanchayatId, persistedSession) { pId, session ->
+        pId to (session?.userId ?: "")
+    }.flatMapLatest { (pId, uid) ->
+        if (uid.isBlank()) flowOf(emptyList()) else repository.notificationsForUser(pId, uid)
+    }
+    private val scopedManagedUsers = combine(activePanchayatId, persistedSession) { pId, session ->
+        pId to session
+    }.flatMapLatest { (pId, session) ->
+        when {
+            session == null || Permission.MANAGE_USERS !in session.permissions -> flowOf(emptyList())
+            session.role == UserRole.SUPER_ADMIN -> repository.allUsers
+            else -> repository.usersForPanchayat(pId)
+        }
     }
 
     private val baseDataFlow = combine(
@@ -160,6 +251,23 @@ class CivicNexusViewModel(
         SettingsBundle(role, lang, url, conn, initiatives)
     }
 
+    private val authExtrasFlow = combine(
+        persistedSession,
+        authUiState,
+        scopedVillages,
+        scopedAuditLogs,
+        combine(
+            scopedNotifications,
+            scopedManagedUsers,
+            repository.syncStatus,
+            repository.pendingSyncCountFlow
+        ) { notifs, users, sync, pending ->
+            AuthSubExtras(notifs, users, sync, pending)
+        }
+    ) { session, aState, villages, audits, sub ->
+        AuthExtrasBundle(session, aState, villages, audits, sub.notifs, sub.users, sub.sync, sub.pending)
+    }
+
     private val uiControlsFlow = combine(
         filterState,
         selectedIssueForDetail,
@@ -177,27 +285,46 @@ class CivicNexusViewModel(
         analyticsDataFlow,
         governanceDataFlow,
         settingsDataFlow,
-        uiControlsFlow
-    ) { base, analytics, gov, settings, ui ->
+        combine(authExtrasFlow, uiControlsFlow) { a, u -> a to u }
+    ) { base, analytics, gov, settings, authAndUi ->
+        val auth = authAndUi.first
+        val ui = authAndUi.second
         val updatedDl = ensureDefaultSimulation(ui.decisionLab, base.issues)
         CivicNexusUiState(
+            authSession = auth.session,
+            authUiState = auth.authUiState,
             activePanchayatId = base.panchayatId,
             panchayats = base.panchayats,
+            villages = auth.villages,
             wards = base.wards,
             issues = base.issues,
             priorityScores = base.priorityMap,
             clusters = analytics.clusters,
             predictions = analytics.predictions,
-            works = analytics.works,
+            works = analytics.works.filter {
+                auth.session?.role == UserRole.SUPER_ADMIN ||
+                    auth.session?.role == UserRole.PUBLIC_VIEWER ||
+                    auth.session == null ||
+                    it.panchayatId == base.panchayatId
+            },
             resolvers = analytics.resolvers,
             assignments = analytics.assignments,
-            savedScenarios = gov.scenarios,
+            savedScenarios = gov.scenarios.filter {
+                auth.session == null ||
+                    auth.session.role == UserRole.SUPER_ADMIN ||
+                    it.panchayatId == base.panchayatId
+            },
             savedResults = gov.results,
             verifications = gov.verifications,
             dataSources = gov.sources,
             emergencyContacts = gov.contacts,
             communityInitiatives = settings.initiatives,
-            roleMode = settings.role,
+            auditLogs = auth.auditLogs,
+            notifications = auth.notifications,
+            managedUsers = auth.managedUsers,
+            syncStatus = auth.syncStatus,
+            pendingSyncCount = auth.pendingSyncCount,
+            roleMode = auth.session?.role?.toLegacyMode() ?: settings.role,
             language = settings.language,
             serverUrl = settings.serverUrl,
             connectionStatus = settings.connection,
@@ -238,15 +365,229 @@ class CivicNexusViewModel(
         )
     }
 
+    // --- Auth Actions ---
+
+    fun clearAuthMessages() {
+        authUiState.update { it.copy(errorMessage = null, infoMessage = null) }
+    }
+
+    fun login(identifier: String, password: String) {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            when (val res = repository.login(identifier, password)) {
+                is AuthResult.Success -> {
+                    authUiState.update {
+                        AuthUiState(isCheckingSession = false, infoMessage = res.message)
+                    }
+                    resetSensitiveTransientUiState()
+                }
+                is AuthResult.OtpRequired -> {
+                    authUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingOtpUserId = res.userId,
+                            pendingOtpHint = res.destinationHint,
+                            simulatedOtpCode = res.simulatedPrototypeOtp
+                        )
+                    }
+                }
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun registerCitizen(request: CitizenRegistrationRequest) {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            when (val res = repository.registerCitizen(request)) {
+                is AuthResult.Success -> {
+                    authUiState.update { AuthUiState(isCheckingSession = false, infoMessage = res.message) }
+                    resetSensitiveTransientUiState()
+                }
+                is AuthResult.OtpRequired -> {
+                    authUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingOtpUserId = res.userId,
+                            pendingOtpHint = res.destinationHint,
+                            simulatedOtpCode = res.simulatedPrototypeOtp,
+                            infoMessage = "Simulated Prototype OTP generated: ${res.simulatedPrototypeOtp}"
+                        )
+                    }
+                }
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun registerPartnerOrOfficial(request: PartnerRegistrationRequest) {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            when (val res = repository.registerPartnerOrOfficial(request)) {
+                is AuthResult.Success -> {
+                    authUiState.update { AuthUiState(isCheckingSession = false, infoMessage = res.message) }
+                    resetSensitiveTransientUiState()
+                    snackbarMessage.value = res.message
+                }
+                is AuthResult.OtpRequired -> Unit
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun verifyOtp(otpCode: String) {
+        val userId = authUiState.value.pendingOtpUserId ?: return
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val res = repository.verifySimulatedOtp(userId, otpCode)) {
+                is AuthResult.Success -> {
+                    authUiState.update { AuthUiState(isCheckingSession = false, infoMessage = res.message) }
+                    resetSensitiveTransientUiState()
+                    snackbarMessage.value = res.message
+                }
+                is AuthResult.OtpRequired -> Unit
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun cancelOtpFlow() {
+        authUiState.update {
+            it.copy(pendingOtpUserId = null, pendingOtpHint = null, simulatedOtpCode = null, errorMessage = null)
+        }
+    }
+
+    fun resetPasswordWithOtp(identifier: String, otpCode: String, newPassword: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val res = repository.resetPasswordWithOtp(identifier, otpCode, newPassword)) {
+                is AuthResult.Success -> {
+                    authUiState.update { AuthUiState(isCheckingSession = false, infoMessage = res.message) }
+                    snackbarMessage.value = res.message
+                    onDone()
+                }
+                is AuthResult.OtpRequired -> Unit
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun loginWithDemoRole(role: UserRole, panchayatId: String = "moulivakkam") {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val res = repository.loginWithDemoRole(role, panchayatId)) {
+                is AuthResult.Success -> {
+                    authUiState.update { AuthUiState(isCheckingSession = false, infoMessage = res.message) }
+                    resetSensitiveTransientUiState()
+                    snackbarMessage.value = res.message
+                }
+                is AuthResult.OtpRequired -> Unit
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun continueAsPublicViewer(panchayatId: String = "moulivakkam") {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val res = repository.continueAsPublicViewer(panchayatId)) {
+                is AuthResult.Success -> {
+                    authUiState.update { AuthUiState(isCheckingSession = false) }
+                    resetSensitiveTransientUiState()
+                }
+                else -> authUiState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            val current = persistedSession.value
+            repository.logout(current)
+            demoState.value = DemoState()
+            resetSensitiveTransientUiState()
+            authUiState.value = AuthUiState(isCheckingSession = false)
+        }
+    }
+
+    fun updateUserProfile(displayName: String, phone: String) {
+        val session = persistedSession.value ?: return
+        viewModelScope.launch {
+            when (val res = repository.updateUserProfile(session, displayName, phone)) {
+                is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, onSuccess: () -> Unit) {
+        val session = persistedSession.value ?: return
+        viewModelScope.launch {
+            when (val res = repository.changeUserPassword(session, currentPassword, newPassword)) {
+                is GovernanceMutationResult.Success -> {
+                    snackbarMessage.value = res.message
+                    onSuccess()
+                }
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    fun deactivateAccount() {
+        val session = persistedSession.value ?: return
+        viewModelScope.launch {
+            when (val res = repository.deactivateUserAccount(session)) {
+                is GovernanceMutationResult.Success -> {
+                    demoState.value = DemoState()
+                    resetSensitiveTransientUiState()
+                    snackbarMessage.value = res.message
+                }
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    private fun resetSensitiveTransientUiState() {
+        selectedIssueForDetail.value = null
+        selectedHotspot.value = null
+        filterState.value = ProblemsFilterState()
+        decisionLabState.value = DecisionLabUiState()
+    }
+
+    // --- Tenant / Settings Actions ---
+
     fun selectPanchayat(panchayatId: String) {
+        val session = persistedSession.value
+        if (session != null && !AccessPolicy.canSwitchPanchayat(session)) {
+            snackbarMessage.value = "Account locked to ${session.panchayatName} Panchayat."
+            return
+        }
         viewModelScope.launch {
             repository.setActivePanchayat(panchayatId)
             selectedHotspot.value = null
+            selectedIssueForDetail.value = null
             filterState.value = ProblemsFilterState()
         }
     }
 
     fun switchRoleMode(mode: AppRoleMode) {
+        val session = persistedSession.value
+        if (session != null && !session.isDemoAccount && session.role != UserRole.SUPER_ADMIN) {
+            snackbarMessage.value = "Use Profile → Switch Account to change authenticated role."
+            return
+        }
         viewModelScope.launch { repository.setRoleMode(mode) }
     }
 
@@ -283,7 +624,8 @@ class CivicNexusViewModel(
         selectedHotspot.value = cluster
     }
 
-    // DecisionLab Controls
+    // --- DecisionLab Controls ---
+
     fun selectDecisionLabProblem(problemId: String) {
         decisionLabState.update {
             it.copy(selectedProblemId = problemId, simulationBundle = null, savedConfirmationMessage = null)
@@ -322,23 +664,49 @@ class CivicNexusViewModel(
             val problem = state.issues.firstOrNull { it.id == dl.selectedProblemId }
                 ?: state.issues.firstOrNull()
                 ?: return@launch
-            val bundle = repository.runAndSaveDecisionLabSimulation(
-                problem = problem,
-                budgetInr = dl.budgetInr,
-                workforce = dl.workforce,
-                implementationDays = dl.implementationDays,
-                interventions = dl.selectedInterventions.toList(),
-                saveToReports = save
-            )
-            decisionLabState.update {
-                it.copy(
-                    selectedProblemId = problem.id,
-                    simulationBundle = bundle,
-                    savedConfirmationMessage = if (save) "Decision Report saved for ${bundle.scenario.problemLabel}" else null
+            val session = persistedSession.value
+            if (session != null) {
+                when (val res = repository.runDecisionLabWithSession(
+                    session = session,
+                    problem = problem,
+                    budgetInr = dl.budgetInr,
+                    workforce = dl.workforce,
+                    implementationDays = dl.implementationDays,
+                    interventions = dl.selectedInterventions.toList(),
+                    saveToReports = save
+                )) {
+                    is GovernanceMutationResult.Success -> {
+                        val bundle = res.data
+                        decisionLabState.update {
+                            it.copy(
+                                selectedProblemId = problem.id,
+                                simulationBundle = bundle,
+                                savedConfirmationMessage = if (save) "Decision Report saved for ${bundle.scenario.problemLabel}" else null
+                            )
+                        }
+                        if (save) snackbarMessage.value = "DecisionLab report saved to Reports"
+                    }
+                    is GovernanceMutationResult.Denied -> {
+                        snackbarMessage.value = res.reason
+                    }
+                }
+            } else {
+                val bundle = repository.runAndSaveDecisionLabSimulation(
+                    problem = problem,
+                    budgetInr = dl.budgetInr,
+                    workforce = dl.workforce,
+                    implementationDays = dl.implementationDays,
+                    interventions = dl.selectedInterventions.toList(),
+                    saveToReports = save
                 )
-            }
-            if (save) {
-                snackbarMessage.value = "DecisionLab report saved to Reports"
+                decisionLabState.update {
+                    it.copy(
+                        selectedProblemId = problem.id,
+                        simulationBundle = bundle,
+                        savedConfirmationMessage = if (save) "Decision Report saved for ${bundle.scenario.problemLabel}" else null
+                    )
+                }
+                if (save) snackbarMessage.value = "DecisionLab report saved to Reports"
             }
         }
     }
@@ -354,10 +722,41 @@ class CivicNexusViewModel(
         runSimulation(save = false)
     }
 
+    // --- Governance Mutations (Human-in-the-Loop, Resolvers, Evidence, Citizen, Super Admin) ---
+
+    fun approveOrModifyPriority(issue: Issue, newScore: Int, decision: String) {
+        viewModelScope.launch {
+            when (val res = repository.approveOrModifyIssuePriority(persistedSession.value, issue, newScore, decision)) {
+                is GovernanceMutationResult.Success -> {
+                    selectedIssueForDetail.value = res.data
+                    snackbarMessage.value = res.message
+                }
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
     fun approveResolver(issue: Issue, match: ResolverMatchResult) {
         viewModelScope.launch {
-            repository.approveResolverAssignment(issue, match)
-            snackbarMessage.value = "Approved ${match.resolver.name} for Ward ${issue.wardNumber}"
+            val session = persistedSession.value
+            if (session != null) {
+                when (val res = repository.approveResolverAssignmentForSession(session, issue, match)) {
+                    is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                    is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+                }
+            } else {
+                repository.approveResolverAssignment(issue, match)
+                snackbarMessage.value = "Approved ${match.resolver.name} for Ward ${issue.wardNumber}"
+            }
+        }
+    }
+
+    fun updateCaseStatus(issue: Issue, status: IssueStatus, note: String = "") {
+        viewModelScope.launch {
+            when (val res = repository.updateCaseStatusBySession(persistedSession.value, issue, status, note)) {
+                is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
         }
     }
 
@@ -369,17 +768,40 @@ class CivicNexusViewModel(
         approveResolution: Boolean
     ) {
         viewModelScope.launch {
-            val record = repository.verifyAndResolveEvidence(
-                issueId = issueId,
-                beforeUri = beforeUri,
-                workUri = workUri,
-                afterUri = afterUri,
-                approveResolution = approveResolution
-            )
-            snackbarMessage.value = if (approveResolution && !record.duplicateDetected) {
-                "Verified (${record.aiAssistedConfidencePercent}% AI-assisted confidence) & Marked Resolved"
+            val session = persistedSession.value
+            val issue = uiState.value.issues.firstOrNull { it.id == issueId }
+            if (session != null && issue != null) {
+                when (val res = repository.verifyAndResolveEvidenceForSession(
+                    session = session,
+                    issue = issue,
+                    beforeUri = beforeUri,
+                    workUri = workUri,
+                    afterUri = afterUri,
+                    approveResolution = approveResolution
+                )) {
+                    is GovernanceMutationResult.Success -> {
+                        val record = res.data
+                        snackbarMessage.value = if (approveResolution && !record.duplicateDetected) {
+                            "Verified (${record.aiAssistedConfidencePercent}% AI screening) & Marked Resolved"
+                        } else {
+                            "Evidence checked (${record.aiAssistedConfidencePercent}% screening)"
+                        }
+                    }
+                    is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+                }
             } else {
-                "Evidence checked (${record.aiAssistedConfidencePercent}% confidence)"
+                val record = repository.verifyAndResolveEvidence(
+                    issueId = issueId,
+                    beforeUri = beforeUri,
+                    workUri = workUri,
+                    afterUri = afterUri,
+                    approveResolution = approveResolution
+                )
+                snackbarMessage.value = if (approveResolution && !record.duplicateDetected) {
+                    "Verified (${record.aiAssistedConfidencePercent}% AI-assisted confidence) & Marked Resolved"
+                } else {
+                    "Evidence checked (${record.aiAssistedConfidencePercent}% confidence)"
+                }
             }
         }
     }
@@ -391,31 +813,108 @@ class CivicNexusViewModel(
         description: String,
         peopleAffected: Int,
         contactOptional: String?,
-        isEmergency: Boolean
+        isEmergency: Boolean,
+        customLat: Double? = null,
+        customLng: Double? = null,
+        villageId: String? = null,
+        isSensitive: Boolean = false
     ) {
         viewModelScope.launch {
             val active = uiState.value.activePanchayat
-            val lat = active?.centerLat ?: 13.0215
-            val lng = active?.centerLng ?: 80.1443
+            val lat = customLat ?: ((active?.centerLat ?: 13.0215) + (wardNumber * 0.0004))
+            val lng = customLng ?: ((active?.centerLng ?: 80.1443) + (wardNumber * 0.0003))
+            val session = persistedSession.value
             val created = repository.submitCitizenIssue(
                 panchayatId = uiState.value.activePanchayatId,
                 wardNumber = wardNumber,
                 title = title,
                 description = description,
                 category = category,
-                lat = lat + (wardNumber * 0.0004),
-                lng = lng + (wardNumber * 0.0003),
+                lat = lat,
+                lng = lng,
                 peopleAffected = peopleAffected,
                 contactOptional = contactOptional,
-                isEmergency = isEmergency
+                isEmergency = isEmergency,
+                citizenId = session?.userId,
+                villageId = villageId,
+                isSensitive = isSensitive,
+                session = session
             )
-            snackbarMessage.value = "Submitted (${created.priorityScore}/100 AI Priority)"
+            snackbarMessage.value = "Submitted ${created.complaintCode} (${created.priorityScore}/100 AI Priority)"
         }
     }
 
-    // 14-Step Evaluation Demo Controls
+    fun submitCitizenFeedback(issue: Issue, rating: Int, feedback: String) {
+        viewModelScope.launch {
+            when (val res = repository.submitCitizenFeedback(persistedSession.value, issue, rating, feedback)) {
+                is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    fun createPanchayat(
+        name: String,
+        blockName: String,
+        districtName: String,
+        stateName: String,
+        lgdCode: String,
+        pincode: String,
+        wardCount: Int,
+        centerLat: Double,
+        centerLng: Double,
+        contactOffice: String
+    ) {
+        viewModelScope.launch {
+            when (val res = repository.createPanchayat(
+                session = persistedSession.value,
+                name = name,
+                blockName = blockName,
+                districtName = districtName,
+                stateName = stateName,
+                lgdCode = lgdCode,
+                pincode = pincode,
+                wardCount = wardCount,
+                centerLat = centerLat,
+                centerLng = centerLng,
+                contactOffice = contactOffice
+            )) {
+                is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    fun togglePanchayatStatus(panchayat: Panchayat) {
+        viewModelScope.launch {
+            when (val res = repository.togglePanchayatStatus(persistedSession.value, panchayat)) {
+                is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    fun verifyUserAccount(user: UserProfile, verificationStatus: VerificationStatus, accountStatus: AccountStatus) {
+        viewModelScope.launch {
+            when (val res = repository.verifyUserAccount(persistedSession.value, user, verificationStatus, accountStatus)) {
+                is GovernanceMutationResult.Success -> snackbarMessage.value = res.message
+                is GovernanceMutationResult.Denied -> snackbarMessage.value = res.reason
+            }
+        }
+    }
+
+    fun markNotificationRead(notificationId: String) {
+        viewModelScope.launch { repository.markNotificationRead(notificationId) }
+    }
+
+    // --- 14-Step Evaluation Demo Controls ---
+
     fun startDemo(onNavigate: (String) -> Unit) {
         viewModelScope.launch {
+            val session = persistedSession.value
+            if (session == null || Permission.RUN_DECISIONLAB !in session.permissions) {
+                repository.loginWithDemoRole(UserRole.PANCHAYAT_ADMIN, "moulivakkam")
+            }
             repository.setActivePanchayat("moulivakkam")
             repository.setRoleMode(AppRoleMode.PANCHAYAT)
             demoState.value = DemoState(isActive = true, currentStepIndex = 0)
@@ -541,6 +1040,24 @@ class CivicNexusViewModel(
         val serverUrl: String,
         val connection: ConnectionStatus,
         val initiatives: List<CommunityInitiative>
+    )
+
+    private data class AuthSubExtras(
+        val notifs: List<AppNotificationRecord>,
+        val users: List<UserProfile>,
+        val sync: SyncStatus,
+        val pending: Int
+    )
+
+    private data class AuthExtrasBundle(
+        val session: AuthSession?,
+        val authUiState: AuthUiState,
+        val villages: List<Village>,
+        val auditLogs: List<AuditLogRecord>,
+        val notifications: List<AppNotificationRecord>,
+        val managedUsers: List<UserProfile>,
+        val syncStatus: SyncStatus,
+        val pendingSyncCount: Int
     )
 
     private data class UiControlsBundle(

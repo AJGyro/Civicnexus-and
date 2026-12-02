@@ -25,9 +25,11 @@ import com.example.data.model.*
         DataSourceRecord::class,
         EmergencyContact::class,
         CommunityInitiative::class,
-        UserProfile::class
+        UserProfile::class,
+        AuditLogRecord::class,
+        AppNotificationRecord::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class CivicNexusDatabase : RoomDatabase() {

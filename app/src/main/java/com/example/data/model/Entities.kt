@@ -15,7 +15,11 @@ data class Panchayat(
     val centerLng: Double,
     val officialPopulation: Int?, // null if official figure unavailable
     val wardCount: Int,
-    val dataSourceNote: String
+    val dataSourceNote: String,
+    val pincode: String = "600116",
+    val status: String = "ACTIVE",
+    val contactOffice: String = "Gram Panchayat Office",
+    val lastUpdatedDate: String = "2025-11-15"
 )
 
 @Entity(tableName = "villages")
@@ -63,7 +67,17 @@ data class Issue(
     val reportedAtMillis: Long,
     val reporterContactOptional: String?,
     val isEmergency: Boolean = false,
-    val provenance: String = DataProvenance.SYNTHETIC_PROTOTYPE.name
+    val provenance: String = DataProvenance.SYNTHETIC_PROTOTYPE.name,
+    val complaintCode: String = "",
+    val citizenId: String? = null,
+    val villageId: String? = null,
+    val assignedResolverId: String? = null,
+    val isSensitive: Boolean = false,
+    val priorityApprovedBy: String? = null,
+    val priorityApprovalStatus: String = "AI_SUGGESTED", // AI_SUGGESTED / APPROVED / MODIFIED / REJECTED
+    val citizenFeedback: String? = null,
+    val citizenRating: Int? = null,
+    val syncStatus: String = "SYNCED" // SYNCED / QUEUED_OFFLINE
 )
 
 @Entity(tableName = "issue_evidence")
@@ -140,6 +154,10 @@ data class GovernmentWork(
     val estimatedValueInr: Long,
     val status: String, // TENDER / APPROVED / IN_PROGRESS / COMPLETED / UNKNOWN
     val sourceName: String,
+    val sourceUrl: String = "https://egramswaraj.gov.in/",
+    val sourceDate: String = "FY 2025-26",
+    val collectionDate: String = "2025-11-15",
+    val dataType: String = DataProvenance.OFFICIAL_PUBLIC.name,
     val lat: Double,
     val lng: Double
 )
@@ -156,6 +174,7 @@ data class Resolver(
     val responseSpeedScore: Double,
     val capacityScore: Double,
     val hasConsent: Boolean,
+    val isVerifiedOrg: Boolean = true,
     val isPrototypeOrg: Boolean = true
 )
 
@@ -238,7 +257,9 @@ data class DataSourceRecord(
     val name: String,
     val classification: String, // Official Government Source / Prototype / Synthetic Data
     val description: String,
+    val sourceUrl: String = "",
     val referenceDate: String,
+    val collectionDate: String = "2025-11-15",
     val provenanceType: String
 )
 
@@ -268,7 +289,49 @@ data class CommunityInitiative(
 data class UserProfile(
     @PrimaryKey val id: String,
     val displayName: String,
-    val roleMode: String,
+    val roleMode: String, // UserRole.name (or legacy AppRoleMode.name)
     val panchayatId: String,
-    val verifiedPoints: Int
+    val verifiedPoints: Int = 0,
+    val panchayatName: String = "",
+    val villageId: String? = null,
+    val email: String = "",
+    val phone: String = "",
+    val passwordHash: String = "",
+    val organizationName: String? = null,
+    val registrationNumber: String? = null,
+    val serviceCategoriesCsv: String = "",
+    val linkedResolverId: String? = null,
+    val verificationStatus: String = VerificationStatus.VERIFIED.name,
+    val accountStatus: String = AccountStatus.ACTIVE.name,
+    val isDemoAccount: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val lastLoginAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "audit_logs")
+data class AuditLogRecord(
+    @PrimaryKey val id: String,
+    val panchayatId: String,
+    val actorUserId: String,
+    val actorName: String,
+    val actorRole: String,
+    val action: String,
+    val recordType: String,
+    val recordId: String,
+    val previousStatus: String,
+    val newStatus: String,
+    val notes: String = "",
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "notifications")
+data class AppNotificationRecord(
+    @PrimaryKey val id: String,
+    val panchayatId: String,
+    val targetUserId: String?, // null = Panchayat-wide announcement
+    val title: String,
+    val message: String,
+    val relatedIssueId: String? = null,
+    val isRead: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
 )

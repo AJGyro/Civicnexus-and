@@ -19,6 +19,7 @@ import com.example.data.model.DataProvenance
 import com.example.data.model.Issue
 import com.example.data.model.IssueCategory
 import com.example.data.model.IssueCluster
+import com.example.data.model.Permission
 import com.example.domain.engine.PriorityEngine
 import com.example.ui.components.PriorityBreakdownBars
 import com.example.ui.components.ProvenanceBadge
@@ -26,6 +27,7 @@ import com.example.ui.components.RiskBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.CivicBluePrimary
 import com.example.ui.theme.CivicEmeraldSecondary
+import com.example.ui.theme.RiskHighColor
 import com.example.ui.viewmodel.CivicNexusUiState
 import com.example.ui.viewmodel.ProblemsFilterState
 
@@ -35,8 +37,13 @@ fun ProblemsScreen(
     onUpdateFilter: ((ProblemsFilterState) -> ProblemsFilterState) -> Unit,
     onSelectIssueDetail: (Issue?) -> Unit,
     onSimulateInDecisionLab: (Issue) -> Unit,
+    onApproveOrModifyPriority: (Issue, Int, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    val session = uiState.authSession
+    val canRunDecisionLab = session == null || Permission.RUN_DECISIONLAB in session.permissions
+    val canApprovePriority = session != null && Permission.APPROVE_PRIORITY in session.permissions
+
     val filter = uiState.filterState
     val filteredIssues = remember(uiState.issues, filter) {
         uiState.issues.filter { issue ->
@@ -134,6 +141,7 @@ fun ProblemsScreen(
                     items(listToShow, key = { it.id }) { issue ->
                         IssueCard(
                             issue = issue,
+                            canSimulate = canRunDecisionLab,
                             onInspect = { onSelectIssueDetail(issue) },
                             onSimulate = { onSimulateInDecisionLab(issue) }
                         )
@@ -157,6 +165,7 @@ fun ProblemsScreen(
                     items(uiState.clusters, key = { it.id }) { cluster ->
                         RecurringClusterCard(
                             cluster = cluster,
+                            canSimulate = canRunDecisionLab,
                             onSimulate = {
                                 val matchingIssue = uiState.issues.firstOrNull {
                                     it.wardNumber == cluster.wardNumber && it.category == cluster.category
@@ -170,10 +179,12 @@ fun ProblemsScreen(
         }
     }
 
-    // Issue AI Priority Breakdown Modal Dialog
+    // Issue AI Priority Breakdown + Human-in-the-Loop Approval Dialog
     val detailIssue = uiState.selectedIssueForDetail
     if (detailIssue != null) {
         val breakdown = uiState.priorityScores[detailIssue.id] ?: PriorityEngine.calculatePriority(detailIssue)
+        var adjustedScore by remember(detailIssue.id) { mutableIntStateOf(detailIssue.priorityScore) }
+
         AlertDialog(
             onDismissRequest = { onSelectIssueDetail(null) },
             title = {
@@ -186,9 +197,16 @@ fun ProblemsScreen(
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (detailIssue.complaintCode.isNotBlank()) {
+                        Text(
+                            "Complaint ID: ${detailIssue.complaintCode} • Approval: ${detailIssue.priorityApprovalStatus}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CivicBluePrimary
+                        )
+                    }
                     Text(
-                        "Priority Score: ${breakdown.totalScore} / 100",
+                        "AI Priority Score: ${breakdown.totalScore} / 100",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = CivicBluePrimary
@@ -199,16 +217,52 @@ fun ProblemsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (canApprovePriority) {
+                        HorizontalDivider()
+                        Text(
+                            "Human-in-the-Loop Official Priority Sign-Off: $adjustedScore/100",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Slider(
+                            value = adjustedScore.toFloat(),
+                            onValueChange = { adjustedScore = it.toInt() },
+                            valueRange = 10f..100f
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = {
+                                    val decision = if (adjustedScore == detailIssue.priorityScore) "APPROVED" else "MODIFIED"
+                                    onApproveOrModifyPriority(detailIssue, adjustedScore, decision)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = CivicEmeraldSecondary),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("approve_priority_button")
+                            ) {
+                                Text(if (adjustedScore == detailIssue.priorityScore) "Approve" else "Modify", style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(
+                                onClick = { onApproveOrModifyPriority(detailIssue, detailIssue.priorityScore, "REJECTED") },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = RiskHighColor),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Reject AI", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    onSelectIssueDetail(null)
-                    onSimulateInDecisionLab(detailIssue)
-                }) {
-                    Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Open in DecisionLab")
+                if (canRunDecisionLab) {
+                    Button(onClick = {
+                        onSelectIssueDetail(null)
+                        onSimulateInDecisionLab(detailIssue)
+                    }) {
+                        Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open in DecisionLab")
+                    }
                 }
             },
             dismissButton = {
@@ -223,6 +277,7 @@ fun ProblemsScreen(
 @Composable
 private fun IssueCard(
     issue: Issue,
+    canSimulate: Boolean,
     onInspect: () -> Unit,
     onSimulate: () -> Unit
 ) {
@@ -256,8 +311,15 @@ private fun IssueCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Ward ${issue.wardNumber} • ${issue.category}", style = MaterialTheme.typography.bodySmall)
-                Text("Status: ${issue.status}", style = MaterialTheme.typography.labelSmall, color = CivicBluePrimary)
+                Text(
+                    text = "${if (issue.complaintCode.isNotBlank()) "${issue.complaintCode} • " else ""}Ward ${issue.wardNumber} • ${issue.category}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = if (issue.syncStatus == "QUEUED_OFFLINE") "Queued Offline" else "Status: ${issue.status}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CivicBluePrimary
+                )
             }
 
             Row(
@@ -266,16 +328,23 @@ private fun IssueCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Priority: ${issue.priorityScore} / 100", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CivicBluePrimary)
+                    Text(
+                        "Priority: ${issue.priorityScore}/100 (${issue.priorityApprovalStatus})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = CivicBluePrimary
+                    )
                     Text("Affected Population: ${issue.peopleAffected} • Recurrence: ${issue.recurrenceCount}", style = MaterialTheme.typography.bodySmall)
                 }
-                FilledTonalButton(
-                    onClick = onSimulate,
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Simulate")
+                if (canSimulate) {
+                    FilledTonalButton(
+                        onClick = onSimulate,
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Simulate")
+                    }
                 }
             }
         }
@@ -285,6 +354,7 @@ private fun IssueCard(
 @Composable
 private fun RecurringClusterCard(
     cluster: IssueCluster,
+    canSimulate: Boolean,
     onSimulate: () -> Unit
 ) {
     Card(
@@ -324,12 +394,14 @@ private fun RecurringClusterCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ProvenanceBadge(DataProvenance.SYNTHETIC_PROTOTYPE)
-                Button(
-                    onClick = onSimulate,
-                    colors = ButtonDefaults.buttonColors(containerColor = CivicEmeraldSecondary),
-                    modifier = Modifier.heightIn(min = 40.dp)
-                ) {
-                    Text("Simulate in DecisionLab")
+                if (canSimulate) {
+                    Button(
+                        onClick = onSimulate,
+                        colors = ButtonDefaults.buttonColors(containerColor = CivicEmeraldSecondary),
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Text("Simulate in DecisionLab")
+                    }
                 }
             }
         }

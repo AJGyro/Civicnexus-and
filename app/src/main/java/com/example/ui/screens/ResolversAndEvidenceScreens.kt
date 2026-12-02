@@ -103,9 +103,11 @@ fun ResolversScreen(
     modifier: Modifier = Modifier
 ) {
     val targetIssue = uiState.issues.firstOrNull { it.id == "issue-001" } ?: uiState.issues.firstOrNull()
-    val rankedMatches = remember(targetIssue, uiState.resolvers) {
-        if (targetIssue != null) ResolverMatcher.rankResolvers(targetIssue, uiState.resolvers) else emptyList()
+    val eligibilityResult = remember(targetIssue, uiState.resolvers) {
+        if (targetIssue != null) ResolverMatcher.evaluateAndRank(targetIssue, uiState.resolvers) else null
     }
+    val rankedMatches = eligibilityResult?.eligibleMatches.orEmpty()
+    val ineligibleResolvers = eligibilityResult?.ineligibleResolvers.orEmpty()
 
     LazyColumn(
         modifier = modifier
@@ -117,7 +119,7 @@ fun ResolversScreen(
         item {
             SectionHeader(
                 title = "Who Can Help? • Resolver Matching",
-                subtitle = "Emergency, Statutory & Support tracks — AI recommends, official approves",
+                subtitle = "Eligibility filter applied BEFORE ranking • Emergency, Statutory & Support tracks",
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
         }
@@ -128,7 +130,7 @@ fun ResolversScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Target Issue: ${targetIssue.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Priority ${targetIssue.priorityScore}/100 • Status: ${targetIssue.status} • Statutory authority prioritized before Support NGOs/CSRs.",
+                            "Priority ${targetIssue.priorityScore}/100 • Required Track: ${eligibilityResult?.requiredTrack?.label ?: "Statutory"} • Only verified, consenting, in-coverage organisations are ranked.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -167,8 +169,11 @@ fun ResolversScreen(
                         }
                     }
 
-                    if (match.resolver.isPrototypeOrg) {
-                        ProvenanceBadge(DataProvenance.SYNTHETIC_PROTOTYPE)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ProvenanceBadge(DataProvenance.CIVICNEXUS_AI)
+                        if (match.resolver.isPrototypeOrg) {
+                            ProvenanceBadge(DataProvenance.SYNTHETIC_PROTOTYPE)
+                        }
                     }
 
                     match.reasons.forEach { reason ->
@@ -187,6 +192,44 @@ fun ResolversScreen(
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (alreadyAssigned) "Approved by Official" else "Official Approve & Assign")
+                        }
+                    }
+                }
+            }
+        }
+
+        if (ineligibleResolvers.isNotEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("resolvers_ineligible_section"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Filtered Out Before Ranking (${ineligibleResolvers.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Ineligible organisations (unverified status, out-of-coverage, missing consent, or disallowed Emergency track) are excluded before scoring.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        ineligibleResolvers.forEach { excluded ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    excluded.resolver.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "Excluded: ${excluded.reasons.joinToString(" • ")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
@@ -232,9 +275,26 @@ fun EvidenceScreen(
         item {
             SectionHeader(
                 title = "Evidence Verification",
-                subtitle = "BEFORE → WORK → AFTER → AI-ASSISTED CHECK → PANCHAYAT VERIFICATION → RESOLVED",
+                subtitle = "Perceptual dHash + SHA-256 + EXIF Timestamp/GPS • Authorised Official Sign-off Required",
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Authenticity Boundary Notice",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = CivicBluePrimary
+                    )
+                    Text(
+                        "CIVICNEXUS inspects actual image bytes (perceptual dHash, SHA-256 duplicate check, EXIF timestamps, and GPS tags) to assist screening. AI confidence NEVER proves an image is genuine—final approval remains exclusively with authorised Panchayat officials.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
         }
 
         item {
@@ -325,7 +385,7 @@ fun EvidenceScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("Run AI Check")
+                            Text("Run Content Check")
                         }
                         Button(
                             onClick = {
@@ -339,7 +399,7 @@ fun EvidenceScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("evidence_approve_button")
                         ) {
-                            Text("Approve & Resolve")
+                            Text("Official Approve")
                         }
                     }
                 }
@@ -348,20 +408,23 @@ fun EvidenceScreen(
 
         if (latestVerification != null) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = CivicEmeraldContainer.copy(alpha = 0.6f))) {
+                Card(
+                    modifier = Modifier.testTag("evidence_result_card"),
+                    colors = CardDefaults.cardColors(containerColor = CivicEmeraldContainer.copy(alpha = 0.6f))
+                ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "AI-Assisted Evidence Confidence: ${latestVerification.aiAssistedConfidencePercent}%",
+                            "AI-Assisted Screening Score: ${latestVerification.aiAssistedConfidencePercent}% (Not Authenticity Proof)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = CivicEmeraldSecondary
                         )
                         Text(
-                            "Visual Difference/Similarity Score: ${latestVerification.similarityPercent}% • Duplicate Image Flag: ${if (latestVerification.duplicateDetected) "YES" else "No"}",
+                            "Content Similarity (dHash): ${latestVerification.similarityPercent}% • Duplicate Flag: ${if (latestVerification.duplicateDetected) "YES" else "No"} • Metadata Consistent: ${if (latestVerification.metadataConsistent) "Yes" else "Needs Review"}",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Official Verification Status: ${if (latestVerification.officialApproved) "Approved & Resolved" else "Pending Official Sign-off"}",
+                            "Authorised Official Status: ${if (latestVerification.officialApproved) "Approved & Resolved (${latestVerification.verifiedByRole})" else "Pending Official Sign-off"}",
                             style = MaterialTheme.typography.labelLarge,
                             color = CivicBluePrimary
                         )

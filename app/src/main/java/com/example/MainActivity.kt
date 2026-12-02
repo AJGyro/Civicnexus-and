@@ -3,6 +3,7 @@ package com.example
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
@@ -12,11 +13,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,6 +29,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.model.AppLanguage
+import com.example.data.model.Permission
+import com.example.data.model.UserRole
+import com.example.domain.auth.AccessPolicy
 import com.example.ui.components.DemoBanner
 import com.example.ui.components.TopControlBar
 import com.example.ui.screens.*
@@ -48,10 +54,52 @@ class MainActivity : ComponentActivity() {
 
             LocalizedContextWrapper(language = uiState.language) {
                 CivicNexusTheme {
-                    CivicNexusAppShell(
-                        uiState = uiState,
-                        viewModel = viewModel
-                    )
+                    val session = uiState.authSession
+                    when {
+                        uiState.authUiState.isCheckingSession -> {
+                            AuthSplashScreen()
+                        }
+                        session == null -> {
+                            var showRegister by remember { mutableStateOf(false) }
+                            if (showRegister) {
+                                BackHandler {
+                                    viewModel.cancelOtpFlow()
+                                    showRegister = false
+                                }
+                                RegistrationScreen(
+                                    authState = uiState.authUiState,
+                                    panchayats = uiState.panchayats,
+                                    onRegisterCitizen = viewModel::registerCitizen,
+                                    onRegisterPartner = viewModel::registerPartnerOrOfficial,
+                                    onVerifyOtp = viewModel::verifyOtp,
+                                    onCancelOtp = viewModel::cancelOtpFlow,
+                                    onBackToLogin = { showRegister = false }
+                                )
+                            } else {
+                                AuthEntryScreen(
+                                    authState = uiState.authUiState,
+                                    panchayats = uiState.panchayats,
+                                    selectedLanguage = uiState.language,
+                                    onSelectLanguage = viewModel::switchLanguage,
+                                    onLogin = viewModel::login,
+                                    onOpenCreateAccount = {
+                                        viewModel.clearAuthMessages()
+                                        showRegister = true
+                                    },
+                                    onResetPassword = viewModel::resetPasswordWithOtp,
+                                    onContinueAsPublicViewer = viewModel::continueAsPublicViewer,
+                                    onDemoRoleLogin = viewModel::loginWithDemoRole,
+                                    onClearError = viewModel::clearAuthMessages
+                                )
+                            }
+                        }
+                        else -> {
+                            CivicNexusAppShell(
+                                uiState = uiState,
+                                viewModel = viewModel
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -65,7 +113,7 @@ private fun LocalizedContextWrapper(
 ) {
     val baseContext = LocalContext.current
     val localizedContext = remember(baseContext, language) {
-        val locale = Locale(language.code)
+        val locale = Locale.forLanguageTag(language.code)
         val config = Configuration(baseContext.resources.configuration)
         config.setLocale(locale)
         baseContext.createConfigurationContext(config)
@@ -93,6 +141,7 @@ fun CivicNexusAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
     val snackbarHostState = remember { SnackbarHostState() }
+    val session = uiState.authSession
 
     LaunchedEffect(uiState.snackbarMessage) {
         val msg = uiState.snackbarMessage
@@ -102,16 +151,28 @@ fun CivicNexusAppShell(
         }
     }
 
-    val topTabs = listOf(
-        BottomTab(Routes.HOME, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
-        BottomTab(Routes.PROBLEMS, R.string.nav_problems, Icons.Filled.ReportProblem, Icons.Outlined.ReportProblem, "nav_problems"),
-        BottomTab(Routes.MAP, R.string.nav_map, Icons.Filled.Map, Icons.Outlined.Map, "nav_map"),
-        BottomTab(Routes.DECISIONLAB, R.string.nav_decisionlab, Icons.Filled.Science, Icons.Outlined.Science, "nav_decisionlab"),
-        BottomTab(Routes.REPORTS, R.string.nav_reports, Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports"),
-        BottomTab(Routes.MORE, R.string.nav_more, Icons.Filled.Menu, Icons.Outlined.Menu, "nav_more")
-    )
+    val allTabs = remember {
+        listOf(
+            BottomTab(Routes.HOME, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+            BottomTab(Routes.PROBLEMS, R.string.nav_problems, Icons.Filled.ReportProblem, Icons.Outlined.ReportProblem, "nav_problems"),
+            BottomTab(Routes.MAP, R.string.nav_map, Icons.Filled.Map, Icons.Outlined.Map, "nav_map"),
+            BottomTab(Routes.DECISIONLAB, R.string.nav_decisionlab, Icons.Filled.Science, Icons.Outlined.Science, "nav_decisionlab"),
+            BottomTab(Routes.REPORTS, R.string.nav_reports, Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports"),
+            BottomTab(Routes.MORE, R.string.nav_more, Icons.Filled.Menu, Icons.Outlined.Menu, "nav_more")
+        )
+    }
 
-    val topTabRoutes = remember { topTabs.map { it.route }.toSet() }
+    val topTabs = remember(session) {
+        allTabs.filter { tab ->
+            when (tab.route) {
+                Routes.PROBLEMS -> session == null || Permission.VIEW_PROBLEMS in session.permissions
+                Routes.DECISIONLAB -> session == null || Permission.RUN_DECISIONLAB in session.permissions
+                else -> true
+            }
+        }
+    }
+
+    val topTabRoutes = remember(topTabs) { topTabs.map { it.route }.toSet() }
     val isSecondaryScreen = currentRoute !in topTabRoutes
 
     fun navigateTopLevel(route: String) {
@@ -125,6 +186,9 @@ fun CivicNexusAppShell(
     }
 
     fun navigateToAny(route: String) {
+        if (session != null && !AccessPolicy.canAccessRoute(session, route)) {
+            return
+        }
         if (route in topTabRoutes) {
             navigateTopLevel(route)
         } else {
@@ -164,9 +228,15 @@ fun CivicNexusAppShell(
                             activePanchayatId = uiState.activePanchayatId,
                             activeRoleMode = uiState.roleMode,
                             isLive = uiState.connectionStatus.isLive,
+                            authSession = uiState.authSession,
+                            syncStatus = uiState.syncStatus,
+                            pendingSyncCount = uiState.pendingSyncCount,
+                            unreadNotificationsCount = uiState.unreadNotificationsCount,
                             onSelectPanchayat = viewModel::selectPanchayat,
                             onSelectRoleMode = viewModel::switchRoleMode,
-                            onOpenServerSettings = { navigateToAny(Routes.SERVER) }
+                            onOpenServerSettings = { navigateToAny(Routes.SERVER) },
+                            onOpenNotifications = { navigateToAny(Routes.NOTIFICATIONS) },
+                            onOpenProfile = { navigateToAny(Routes.PROFILE) }
                         )
                     }
                     DemoBanner(
@@ -179,9 +249,7 @@ fun CivicNexusAppShell(
             },
             bottomBar = {
                 if (!useRail && !isSecondaryScreen) {
-                    NavigationBar(
-                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                    ) {
+                    NavigationBar {
                         topTabs.forEach { tab ->
                             val selected = currentRoute == tab.route
                             NavigationBarItem(
@@ -251,19 +319,26 @@ fun CivicNexusAppShell(
                                         ?: uiState.issues.firstOrNull()
                                     if (ward3 != null) viewModel.openProblemInDecisionLab(ward3)
                                     navigateTopLevel(Routes.DECISIONLAB)
-                                }
+                                },
+                                onUpdateCaseStatus = viewModel::updateCaseStatus,
+                                onSubmitCitizenFeedback = viewModel::submitCitizenFeedback
                             )
                         }
                         composable(Routes.PROBLEMS) {
-                            ProblemsScreen(
-                                uiState = uiState,
-                                onUpdateFilter = viewModel::updateFilter,
-                                onSelectIssueDetail = viewModel::openIssueDetail,
-                                onSimulateInDecisionLab = { issue ->
-                                    viewModel.openProblemInDecisionLab(issue)
-                                    navigateTopLevel(Routes.DECISIONLAB)
-                                }
-                            )
+                            if (session == null || Permission.VIEW_PROBLEMS in session.permissions) {
+                                ProblemsScreen(
+                                    uiState = uiState,
+                                    onUpdateFilter = viewModel::updateFilter,
+                                    onSelectIssueDetail = viewModel::openIssueDetail,
+                                    onSimulateInDecisionLab = { issue ->
+                                        viewModel.openProblemInDecisionLab(issue)
+                                        navigateTopLevel(Routes.DECISIONLAB)
+                                    },
+                                    onApproveOrModifyPriority = viewModel::approveOrModifyPriority
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
                         }
                         composable(Routes.MAP) {
                             MapScreen(
@@ -271,30 +346,40 @@ fun CivicNexusAppShell(
                                 onToggleLayer = viewModel::toggleGisLayer,
                                 onSelectHotspot = viewModel::selectHotspot,
                                 onOpenHotspotInDecisionLab = { cluster ->
-                                    val matching = uiState.issues.firstOrNull {
-                                        it.wardNumber == cluster.wardNumber && it.category == cluster.category
-                                    } ?: uiState.issues.firstOrNull()
-                                    if (matching != null) viewModel.openProblemInDecisionLab(matching)
-                                    navigateTopLevel(Routes.DECISIONLAB)
+                                    if (session == null || Permission.RUN_DECISIONLAB in session.permissions) {
+                                        val matching = uiState.issues.firstOrNull {
+                                            it.wardNumber == cluster.wardNumber && it.category == cluster.category
+                                        } ?: uiState.issues.firstOrNull()
+                                        if (matching != null) viewModel.openProblemInDecisionLab(matching)
+                                        navigateTopLevel(Routes.DECISIONLAB)
+                                    }
                                 }
                             )
                         }
                         composable(Routes.DECISIONLAB) {
-                            DecisionLabScreen(
-                                uiState = uiState,
-                                onSelectProblem = viewModel::selectDecisionLabProblem,
-                                onBudgetChange = viewModel::updateDecisionLabBudget,
-                                onWorkforceChange = viewModel::updateDecisionLabWorkforce,
-                                onDaysChange = viewModel::updateDecisionLabDays,
-                                onToggleIntervention = viewModel::toggleIntervention,
-                                onRunSimulation = { viewModel.runSimulation(save = false) },
-                                onSaveSimulation = { viewModel.runSimulation(save = true) }
-                            )
+                            if (AccessPolicy.canAccessRoute(session, Routes.DECISIONLAB)) {
+                                DecisionLabScreen(
+                                    uiState = uiState,
+                                    onSelectProblem = viewModel::selectDecisionLabProblem,
+                                    onBudgetChange = viewModel::updateDecisionLabBudget,
+                                    onWorkforceChange = viewModel::updateDecisionLabWorkforce,
+                                    onDaysChange = viewModel::updateDecisionLabDays,
+                                    onToggleIntervention = viewModel::toggleIntervention,
+                                    onRunSimulation = { viewModel.runSimulation(save = false) },
+                                    onSaveSimulation = { viewModel.runSimulation(save = true) }
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
                         }
                         composable(Routes.REPORTS) {
                             ReportsScreen(
                                 uiState = uiState,
-                                onOpenDecisionLab = { navigateTopLevel(Routes.DECISIONLAB) }
+                                onOpenDecisionLab = {
+                                    if (AccessPolicy.canAccessRoute(session, Routes.DECISIONLAB)) {
+                                        navigateTopLevel(Routes.DECISIONLAB)
+                                    }
+                                }
                             )
                         }
                         composable(Routes.MORE) {
@@ -307,19 +392,31 @@ fun CivicNexusAppShell(
                             GovernmentWorksScreen(uiState = uiState)
                         }
                         composable(Routes.PREDICTIONS) {
-                            PredictionsScreen(uiState = uiState)
+                            if (AccessPolicy.canAccessRoute(session, Routes.PREDICTIONS)) {
+                                PredictionsScreen(uiState = uiState)
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
                         }
                         composable(Routes.RESOLVERS) {
-                            ResolversScreen(
-                                uiState = uiState,
-                                onApproveResolver = viewModel::approveResolver
-                            )
+                            if (AccessPolicy.canAccessRoute(session, Routes.RESOLVERS)) {
+                                ResolversScreen(
+                                    uiState = uiState,
+                                    onApproveResolver = viewModel::approveResolver
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
                         }
                         composable(Routes.EVIDENCE) {
-                            EvidenceScreen(
-                                uiState = uiState,
-                                onVerifyEvidence = viewModel::verifyEvidence
-                            )
+                            if (AccessPolicy.canAccessRoute(session, Routes.EVIDENCE)) {
+                                EvidenceScreen(
+                                    uiState = uiState,
+                                    onVerifyEvidence = viewModel::verifyEvidence
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
                         }
                         composable(Routes.EMERGENCY) {
                             EmergencyContactsScreen(uiState = uiState)
@@ -328,10 +425,14 @@ fun CivicNexusAppShell(
                             DataSourcesScreen(uiState = uiState)
                         }
                         composable(Routes.SERVER) {
-                            ServerConfigScreen(
-                                uiState = uiState,
-                                onTestConnection = viewModel::testServerConnection
-                            )
+                            if (AccessPolicy.canAccessRoute(session, Routes.SERVER)) {
+                                ServerConfigScreen(
+                                    uiState = uiState,
+                                    onTestConnection = viewModel::testServerConnection
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
                         }
                         composable(Routes.SETTINGS) {
                             SettingsScreen(
@@ -346,15 +447,94 @@ fun CivicNexusAppShell(
                             CommunityBountyScreen(uiState = uiState)
                         }
                         composable(Routes.CITIZEN_REPORT) {
-                            CitizenReportFormScreen(
+                            if (AccessPolicy.canAccessRoute(session, Routes.CITIZEN_REPORT)) {
+                                CitizenReportFormScreen(
+                                    uiState = uiState,
+                                    onSubmitReport = viewModel::submitCitizenReport,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
+                        }
+                        composable(Routes.PANCHAYAT_PROFILE) {
+                            PanchayatProfileScreen(
                                 uiState = uiState,
-                                onSubmitReport = viewModel::submitCitizenReport,
-                                onBack = { navController.popBackStack() }
+                                onNavigate = ::navigateToAny
+                            )
+                        }
+                        composable(Routes.AUDIT_LOGS) {
+                            if (AccessPolicy.canAccessRoute(session, Routes.AUDIT_LOGS)) {
+                                AuditLogsScreen(uiState = uiState)
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
+                        }
+                        composable(Routes.NOTIFICATIONS) {
+                            NotificationsScreen(
+                                uiState = uiState,
+                                onMarkRead = viewModel::markNotificationRead
+                            )
+                        }
+                        composable(Routes.USER_MANAGEMENT) {
+                            if (AccessPolicy.canAccessRoute(session, Routes.USER_MANAGEMENT)) {
+                                SuperAdminUsersAndPanchayatsScreen(
+                                    uiState = uiState,
+                                    onCreatePanchayat = viewModel::createPanchayat,
+                                    onTogglePanchayatStatus = viewModel::togglePanchayatStatus,
+                                    onVerifyUser = viewModel::verifyUserAccount
+                                )
+                            } else {
+                                AccessDeniedScreen(onBack = { navigateTopLevel(Routes.HOME) })
+                            }
+                        }
+                        composable(Routes.PROFILE) {
+                            ProfileScreen(
+                                uiState = uiState,
+                                onUpdateProfile = viewModel::updateUserProfile,
+                                onChangePassword = viewModel::changePassword,
+                                onDeactivateAccount = viewModel::deactivateAccount,
+                                onSwitchLanguage = viewModel::switchLanguage,
+                                onLogout = viewModel::logout
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AccessDeniedScreen(onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .testTag("access_denied_screen"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.Lock,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "Access Restricted",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Your current role or verification status is not authorised to access this module.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onBack) {
+            Text("Return to Dashboard")
         }
     }
 }
@@ -371,5 +551,10 @@ private fun routeTitle(route: String): String = when (route) {
     Routes.ABOUT -> "About CIVICNEXUS"
     Routes.COMMUNITY_BOUNTY -> "Community Support"
     Routes.CITIZEN_REPORT -> "Report a Problem"
+    Routes.PANCHAYAT_PROFILE -> "Panchayat Profile"
+    Routes.AUDIT_LOGS -> "Governance Audit Trail"
+    Routes.NOTIFICATIONS -> "Notifications"
+    Routes.USER_MANAGEMENT -> "User & Panchayat Admin"
+    Routes.PROFILE -> "My Profile & Account"
     else -> "CIVICNEXUS"
 }

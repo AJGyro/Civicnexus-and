@@ -6,6 +6,64 @@ enum class AppRoleMode(val label: String) {
     PUBLIC_TRANSPARENCY("Public")
 }
 
+enum class UserRole(val label: String, val badgeShort: String) {
+    CITIZEN("Citizen", "CITIZEN"),
+    PANCHAYAT_ADMIN("Panchayat Admin", "ADMIN"),
+    PANCHAYAT_OFFICIAL("Panchayat Official", "OFFICIAL"),
+    RESOLVER_DEPT("Resolver / Department", "RESOLVER"),
+    NGO_CSR("NGO / CSR Partner", "NGO / CSR"),
+    PUBLIC_VIEWER("Public Viewer", "PUBLIC"),
+    SUPER_ADMIN("Super Admin", "SUPER ADMIN");
+
+    fun toLegacyMode(): AppRoleMode = when (this) {
+        CITIZEN -> AppRoleMode.CITIZEN
+        PUBLIC_VIEWER -> AppRoleMode.PUBLIC_TRANSPARENCY
+        else -> AppRoleMode.PANCHAYAT
+    }
+}
+
+enum class VerificationStatus(val label: String) {
+    PENDING("Pending Verification"),
+    VERIFIED("Verified"),
+    SUSPENDED("Suspended")
+}
+
+enum class AccountStatus(val label: String) {
+    ACTIVE("Active"),
+    PENDING_VERIFICATION("Pending Verification"),
+    DEACTIVATED("Deactivated")
+}
+
+enum class SyncStatus(val label: String) {
+    ONLINE("ONLINE"),
+    OFFLINE("OFFLINE"),
+    SYNCING("SYNCING")
+}
+
+enum class Permission {
+    VIEW_DASHBOARD,
+    VIEW_PROBLEMS,
+    SUBMIT_PROBLEM,
+    VIEW_PRIORITY_QUEUE,
+    APPROVE_PRIORITY,
+    VIEW_RECURRING_CLUSTERS,
+    VIEW_PREDICTIVE_RISK,
+    RUN_DECISIONLAB,
+    VIEW_MAP,
+    ASSIGN_RESOLVER,
+    UPDATE_CASE_STATUS,
+    REVIEW_EVIDENCE,
+    UPLOAD_COMPLETION_EVIDENCE,
+    VIEW_GOV_WORKS,
+    VIEW_REPORTS,
+    VIEW_AUDIT_LOG,
+    MANAGE_PANCHAYATS,
+    MANAGE_USERS,
+    VIEW_SENSITIVE_CASES,
+    VIEW_CITIZEN_CONTACTS,
+    VIEW_SYSTEM_CONFIG
+}
+
 enum class AppLanguage(val code: String, val displayName: String) {
     ENGLISH("en", "English"),
     TAMIL("ta", "தமிழ்"),
