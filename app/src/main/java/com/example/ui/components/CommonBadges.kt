@@ -13,11 +13,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.DataProvenance
+import com.example.domain.util.LocaleFormatter
+import com.example.domain.util.LocaleFormatter.badgeRes
 import com.example.ui.theme.*
 
 @Composable
@@ -38,7 +43,7 @@ fun ProvenanceBadge(
         shape = RoundedCornerShape(6.dp)
     ) {
         Text(
-            text = provenance.badgeText,
+            text = stringResource(provenance.badgeRes()),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = fg,
@@ -54,22 +59,25 @@ fun RiskBadge(
     risk: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val normalized = risk.uppercase()
     val (bg, fg) = when {
         normalized.contains("HIGH") -> RiskHighBg to RiskHighColor
         normalized.contains("MED") -> RiskMediumBg to RiskMediumColor
         else -> RiskLowBg to RiskLowColor
     }
+    val localized = LocaleFormatter.localizedRiskLevel(context, normalized)
     Surface(
         modifier = modifier,
         color = bg,
         shape = RoundedCornerShape(6.dp)
     ) {
         Text(
-            text = normalized,
+            text = localized,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = fg,
+            maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
@@ -83,7 +91,7 @@ fun ConnectionStatusPill(
 ) {
     val bg = if (isLive) RiskLowBg else SyntheticDataBadgeBg
     val dot = if (isLive) RiskLowColor else RiskMediumColor
-    val label = if (isLive) "LIVE" else "DEMO / OFFLINE"
+    val label = stringResource(if (isLive) R.string.status_live else R.string.status_offline)
 
     Surface(
         modifier = modifier

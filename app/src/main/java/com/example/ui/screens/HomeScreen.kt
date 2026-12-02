@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.*
+import com.example.domain.util.LocaleFormatter
 import com.example.ui.components.ProvenanceBadge
 import com.example.ui.components.RiskBadge
 import com.example.ui.components.SectionHeader
@@ -93,6 +95,7 @@ private fun PanchayatHomeContent(
     onOpenWard3InDecisionLab: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val activePanchayat = uiState.activePanchayat
     val topCluster = uiState.clusters.firstOrNull()
     val topPrediction = uiState.predictions.firstOrNull()
@@ -100,6 +103,7 @@ private fun PanchayatHomeContent(
     val session = uiState.authSession
     val canRunDecisionLab = session == null || Permission.RUN_DECISIONLAB in session.permissions
     val canManageUsers = session != null && (Permission.MANAGE_USERS in session.permissions || Permission.MANAGE_PANCHAYATS in session.permissions)
+    val lang = uiState.language
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -111,13 +115,13 @@ private fun PanchayatHomeContent(
                 Card(colors = CardDefaults.cardColors(containerColor = RiskMediumBg)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Account Verification Pending",
+                            text = stringResource(R.string.home_pending_verif_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = RiskMediumColor
                         )
                         Text(
-                            text = "Read-only governance view active. Priority approval, resolver assignment, and administrative mutations require verification by Panchayat/Super Admin.",
+                            text = stringResource(R.string.home_pending_verif_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = RiskMediumColor
                         )
@@ -141,7 +145,7 @@ private fun PanchayatHomeContent(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_panchayat_banner),
-                            contentDescription = "Gram Panchayat civic intelligence illustration",
+                            contentDescription = stringResource(R.string.app_subtitle),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -153,7 +157,7 @@ private fun PanchayatHomeContent(
                                 .padding(10.dp)
                         ) {
                             Text(
-                                text = "${activePanchayat?.name ?: "Moulivakkam"} • ${activePanchayat?.blockName ?: "Kundrathur"} Block",
+                                text = "${activePanchayat?.name ?: "Moulivakkam"} • ${activePanchayat?.blockName ?: "Kundrathur"}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -189,7 +193,7 @@ private fun PanchayatHomeContent(
                             ) {
                                 Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("START DEMO", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.start_demo), fontWeight = FontWeight.Bold)
                             }
                             if (canRunDecisionLab) {
                                 FilledTonalButton(
@@ -201,7 +205,7 @@ private fun PanchayatHomeContent(
                                 ) {
                                     Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("DecisionLab")
+                                    Text(stringResource(R.string.nav_decisionlab))
                                 }
                             }
                         }
@@ -215,7 +219,7 @@ private fun PanchayatHomeContent(
                                 onClick = { onNavigate(Routes.PANCHAYAT_PROFILE) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Panchayat Profile", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.home_shortcut_panchayat_profile), style = MaterialTheme.typography.labelSmall)
                             }
                             if (canManageUsers) {
                                 OutlinedButton(
@@ -223,7 +227,13 @@ private fun PanchayatHomeContent(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(
-                                        if (session?.role == UserRole.SUPER_ADMIN) "Panchayats & Users" else "Verify Staff/NGOs",
+                                        stringResource(
+                                            if (session?.role == UserRole.SUPER_ADMIN) {
+                                                R.string.home_shortcut_panchayats_users
+                                            } else {
+                                                R.string.home_shortcut_verify_partners
+                                            }
+                                        ),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
@@ -232,7 +242,7 @@ private fun PanchayatHomeContent(
                                     onClick = { onNavigate(Routes.AUDIT_LOGS) },
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Audit Trail", style = MaterialTheme.typography.labelSmall)
+                                    Text(stringResource(R.string.home_shortcut_audit_trail), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -252,8 +262,8 @@ private fun PanchayatHomeContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SectionHeader(
-                        title = "Previous System vs CIVICNEXUS",
-                        subtitle = "Why this is a predictive decision-intelligence upgrade"
+                        title = stringResource(R.string.home_diff_title),
+                        subtitle = stringResource(R.string.home_diff_subtitle)
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -269,17 +279,17 @@ private fun PanchayatHomeContent(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    "Previous-Style System",
+                                    stringResource(R.string.home_diff_prev_title),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    "Report → Track → Assign → Resolve",
+                                    stringResource(R.string.home_diff_prev_flow),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    "Reactive logging only. No risk forecast or cost simulation.",
+                                    stringResource(R.string.home_diff_prev_desc),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -295,13 +305,13 @@ private fun PanchayatHomeContent(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    "CIVICNEXUS Pipeline",
+                                    stringResource(R.string.home_diff_next_title),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = CivicBluePrimary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "Report → Analyse → Prioritise → Detect Recurrence → Predict Risk → Simulate Interventions → Compare Impact → Recommend → Approve → Verify → Learn",
+                                    stringResource(R.string.home_diff_next_flow),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = CivicBlueOnContainer
                                 )
@@ -315,20 +325,20 @@ private fun PanchayatHomeContent(
         // Part 1: What is happening? (6 KPI Cards)
         item {
             SectionHeader(
-                title = "1. What is happening?",
-                subtitle = "Village problem & baseline overview (${activePanchayat?.name ?: "Moulivakkam"})",
+                title = stringResource(R.string.home_part1_title),
+                subtitle = stringResource(R.string.home_part1_subtitle, activePanchayat?.name ?: "Moulivakkam"),
                 provenance = DataProvenance.SYNTHETIC_PROTOTYPE
             )
             Spacer(Modifier.height(8.dp))
             val kpis = listOf(
-                Triple("Open Issues", "${uiState.openIssuesCount}", DataProvenance.SYNTHETIC_PROTOTYPE),
-                Triple("High Priority", "${uiState.highPriorityCount}", DataProvenance.CIVICNEXUS_AI),
-                Triple("Recurring Problems", "${uiState.clusters.size}", DataProvenance.CIVICNEXUS_AI),
-                Triple("Risk Hotspots", "${uiState.clusters.count { it.predictedRisk == "HIGH" }}", DataProvenance.CIVICNEXUS_AI),
-                Triple("Government Works", "${uiState.works.size}", DataProvenance.OFFICIAL_PUBLIC),
+                Triple(stringResource(R.string.kpi_open_issues), LocaleFormatter.formatNumber(uiState.openIssuesCount, lang), DataProvenance.SYNTHETIC_PROTOTYPE),
+                Triple(stringResource(R.string.kpi_high_priority), LocaleFormatter.formatNumber(uiState.highPriorityCount, lang), DataProvenance.CIVICNEXUS_AI),
+                Triple(stringResource(R.string.kpi_recurring_problems), LocaleFormatter.formatNumber(uiState.clusters.size, lang), DataProvenance.CIVICNEXUS_AI),
+                Triple(stringResource(R.string.kpi_risk_hotspots), LocaleFormatter.formatNumber(uiState.clusters.count { it.predictedRisk == "HIGH" }, lang), DataProvenance.CIVICNEXUS_AI),
+                Triple(stringResource(R.string.kpi_gov_works), LocaleFormatter.formatNumber(uiState.works.size, lang), DataProvenance.OFFICIAL_PUBLIC),
                 Triple(
-                    "Population Affected",
-                    "${uiState.totalPopulationAffected}",
+                    stringResource(R.string.kpi_population_affected),
+                    LocaleFormatter.formatNumber(uiState.totalPopulationAffected, lang),
                     DataProvenance.SYNTHETIC_PROTOTYPE
                 )
             )
@@ -350,8 +360,10 @@ private fun PanchayatHomeContent(
                 }
             }
             Spacer(Modifier.height(6.dp))
+            val popText = activePanchayat?.officialPopulation?.let { LocaleFormatter.formatNumber(it, lang) }
+                ?: stringResource(R.string.official_pop_unavailable)
             Text(
-                text = "Official Census Population (${activePanchayat?.name ?: ""}): ${activePanchayat?.officialPopulation?.toString() ?: "Data unavailable (no unverified figure invented)"}",
+                text = stringResource(R.string.home_official_pop, activePanchayat?.name ?: "", popText),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -360,8 +372,8 @@ private fun PanchayatHomeContent(
         // Part 2: What needs attention? (AI Village Insight + Top Priority)
         item {
             SectionHeader(
-                title = "2. What needs attention?",
-                subtitle = "AI Village Insight & Priority Engine",
+                title = stringResource(R.string.home_part2_title),
+                subtitle = stringResource(R.string.home_part2_subtitle),
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
             Spacer(Modifier.height(8.dp))
@@ -380,15 +392,23 @@ private fun PanchayatHomeContent(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = CivicBluePrimary)
-                            Text("AI Village Insight", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                stringResource(R.string.home_ai_insight_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         RiskBadge(topPrediction?.riskLevel ?: "HIGH")
                     }
                     Text(
                         text = if (activePanchayat?.id == "moulivakkam") {
-                            "Estimated prototype analysis: Drainage-related reports have increased in Ward 3 (${topCluster?.reportCount ?: 18} recurring records). Historical patterns indicate elevated recurrence risk during heavy rainfall. Consider preventive inspection before the next high-rainfall period."
+                            stringResource(R.string.home_ai_insight_moulivakkam, topCluster?.reportCount ?: 18)
                         } else {
-                            "Estimated prototype analysis: ${topCluster?.label ?: "Top cluster"} shows elevated recurrence (${topCluster?.reportCount ?: 6} records). Preventive inspection recommended."
+                            stringResource(
+                                R.string.home_ai_insight_generic,
+                                topCluster?.label ?: "-",
+                                topCluster?.reportCount ?: 6
+                            )
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -398,7 +418,7 @@ private fun PanchayatHomeContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Estimated Confidence: ${topPrediction?.confidencePercent ?: 74}%",
+                            text = stringResource(R.string.home_est_confidence, topPrediction?.confidencePercent ?: 74),
                             style = MaterialTheme.typography.labelMedium,
                             color = CivicBluePrimary,
                             fontWeight = FontWeight.Bold
@@ -415,13 +435,18 @@ private fun PanchayatHomeContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(topIssue.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Priority ${topIssue.priorityScore}/100 (${topIssue.priorityApprovalStatus}) • Affected: ${topIssue.peopleAffected}",
+                                    stringResource(
+                                        R.string.home_priority_line,
+                                        topIssue.priorityScore,
+                                        LocaleFormatter.localizedApprovalStatus(context, topIssue.priorityApprovalStatus),
+                                        topIssue.peopleAffected
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             TextButton(onClick = { onNavigate(Routes.PROBLEMS) }) {
-                                Text("Queue")
+                                Text(stringResource(R.string.home_btn_queue))
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
                         }
@@ -433,8 +458,8 @@ private fun PanchayatHomeContent(
         // Part 3: What might happen next? (Predictive Risk)
         item {
             SectionHeader(
-                title = "3. What might happen next?",
-                subtitle = "30-day seasonal & moving-average forecast",
+                title = stringResource(R.string.home_part3_title),
+                subtitle = stringResource(R.string.home_part3_subtitle),
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
             Spacer(Modifier.height(8.dp))
@@ -451,12 +476,15 @@ private fun PanchayatHomeContent(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "${topPrediction?.category ?: "Drainage"} • Next 30 Days",
+                            text = stringResource(
+                                R.string.home_next_30_days,
+                                LocaleFormatter.localizedIssueCategory(context, topPrediction?.category ?: "Drainage")
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = topPrediction?.reason ?: "Historical increase during high-rainfall periods.",
+                            text = topPrediction?.reason ?: stringResource(R.string.home_part3_subtitle),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -464,7 +492,7 @@ private fun PanchayatHomeContent(
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         RiskBadge(topPrediction?.riskLevel ?: "HIGH")
                         TextButton(onClick = { onNavigate(Routes.PREDICTIONS) }) {
-                            Text("Forecasts")
+                            Text(stringResource(R.string.home_btn_forecasts))
                         }
                     }
                 }
@@ -475,8 +503,8 @@ private fun PanchayatHomeContent(
         if (canRunDecisionLab) {
             item {
                 SectionHeader(
-                    title = "4. What can we do?",
-                    subtitle = "Simulate interventions before allocating Panchayat funds",
+                    title = stringResource(R.string.home_part4_title),
+                    subtitle = stringResource(R.string.home_part4_subtitle),
                     provenance = DataProvenance.SIMULATED_ESTIMATE
                 )
                 Spacer(Modifier.height(8.dp))
@@ -489,13 +517,13 @@ private fun PanchayatHomeContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "CIVICNEXUS DecisionLab",
+                            text = stringResource(R.string.decisionlab_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Text(
-                            text = "\"What happens if the Panchayat takes this action?\" Compare Desilting vs. Reconstruction vs. No Action, Impact per ₹1,000, and long-term risk reduction.",
+                            text = stringResource(R.string.home_dl_banner_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                         )
@@ -512,7 +540,7 @@ private fun PanchayatHomeContent(
                         ) {
                             Icon(Icons.Default.Science, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Simulate Ward 3 Intervention", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.home_btn_simulate_ward3), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -527,7 +555,7 @@ private fun PanchayatHomeContent(
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Data Honesty Notice",
+                        text = stringResource(R.string.data_honesty_title),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = SyntheticDataBadgeFg

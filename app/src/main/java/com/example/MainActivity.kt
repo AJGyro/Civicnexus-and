@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.Permission
 import com.example.data.model.UserRole
 import com.example.domain.auth.AccessPolicy
+import com.example.domain.util.LocaleFormatter.toLocale
 import com.example.ui.components.DemoBanner
 import com.example.ui.components.TopControlBar
 import com.example.ui.screens.*
@@ -69,9 +71,14 @@ class MainActivity : ComponentActivity() {
                                 RegistrationScreen(
                                     authState = uiState.authUiState,
                                     panchayats = uiState.panchayats,
+                                    villages = uiState.villages,
+                                    selectedLanguage = uiState.language,
+                                    onSelectLanguage = viewModel::switchLanguage,
+                                    onSelectPanchayat = viewModel::selectPanchayat,
                                     onRegisterCitizen = viewModel::registerCitizen,
                                     onRegisterPartner = viewModel::registerPartnerOrOfficial,
                                     onVerifyOtp = viewModel::verifyOtp,
+                                    onResendOtp = viewModel::resendOtp,
                                     onCancelOtp = viewModel::cancelOtpFlow,
                                     onBackToLogin = { showRegister = false }
                                 )
@@ -86,6 +93,7 @@ class MainActivity : ComponentActivity() {
                                         viewModel.clearAuthMessages()
                                         showRegister = true
                                     },
+                                    onRequestResetOtp = viewModel::requestPasswordResetOtp,
                                     onResetPassword = viewModel::resetPasswordWithOtp,
                                     onContinueAsPublicViewer = viewModel::continueAsPublicViewer,
                                     onDemoRoleLogin = viewModel::loginWithDemoRole,
@@ -113,12 +121,16 @@ private fun LocalizedContextWrapper(
 ) {
     val baseContext = LocalContext.current
     val localizedContext = remember(baseContext, language) {
-        val locale = Locale.forLanguageTag(language.code)
+        val locale = language.toLocale()
+        Locale.setDefault(locale)
         val config = Configuration(baseContext.resources.configuration)
         config.setLocale(locale)
         baseContext.createConfigurationContext(config)
     }
-    CompositionLocalProvider(LocalContext provides localizedContext) {
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedContext.resources.configuration
+    ) {
         content()
     }
 }
@@ -218,7 +230,10 @@ fun CivicNexusAppShell(
                                     onClick = { navController.popBackStack() },
                                     modifier = Modifier.size(48.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.action_back)
+                                    )
                                 }
                             }
                         )
@@ -232,6 +247,8 @@ fun CivicNexusAppShell(
                             syncStatus = uiState.syncStatus,
                             pendingSyncCount = uiState.pendingSyncCount,
                             unreadNotificationsCount = uiState.unreadNotificationsCount,
+                            selectedLanguage = uiState.language,
+                            onSelectLanguage = viewModel::switchLanguage,
                             onSelectPanchayat = viewModel::selectPanchayat,
                             onSelectRoleMode = viewModel::switchRoleMode,
                             onOpenServerSettings = { navigateToAny(Routes.SERVER) },
@@ -523,38 +540,39 @@ private fun AccessDeniedScreen(onBack: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Access Restricted",
+            text = stringResource(R.string.access_denied_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Your current role or verification status is not authorised to access this module.",
+            text = stringResource(R.string.access_denied_body),
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onBack) {
-            Text("Return to Dashboard")
+            Text(stringResource(R.string.access_denied_back))
         }
     }
 }
 
+@Composable
 private fun routeTitle(route: String): String = when (route) {
-    Routes.GOV_WORKS -> "Government Works"
-    Routes.PREDICTIONS -> "Predictive Risk Engine"
-    Routes.RESOLVERS -> "Resolver Matching"
-    Routes.EVIDENCE -> "Evidence Verification"
-    Routes.EMERGENCY -> "Emergency Contacts"
-    Routes.DATA_SOURCES -> "Data Transparency"
-    Routes.SERVER -> "Server Configuration"
-    Routes.SETTINGS -> "Settings & Language"
-    Routes.ABOUT -> "About CIVICNEXUS"
-    Routes.COMMUNITY_BOUNTY -> "Community Support"
-    Routes.CITIZEN_REPORT -> "Report a Problem"
-    Routes.PANCHAYAT_PROFILE -> "Panchayat Profile"
-    Routes.AUDIT_LOGS -> "Governance Audit Trail"
-    Routes.NOTIFICATIONS -> "Notifications"
-    Routes.USER_MANAGEMENT -> "User & Panchayat Admin"
-    Routes.PROFILE -> "My Profile & Account"
-    else -> "CIVICNEXUS"
+    Routes.GOV_WORKS -> stringResource(R.string.route_gov_works)
+    Routes.PREDICTIONS -> stringResource(R.string.route_predictions)
+    Routes.RESOLVERS -> stringResource(R.string.route_resolvers)
+    Routes.EVIDENCE -> stringResource(R.string.route_evidence)
+    Routes.EMERGENCY -> stringResource(R.string.route_emergency)
+    Routes.DATA_SOURCES -> stringResource(R.string.route_data_sources)
+    Routes.SERVER -> stringResource(R.string.route_server)
+    Routes.SETTINGS -> stringResource(R.string.route_settings)
+    Routes.ABOUT -> stringResource(R.string.route_about)
+    Routes.COMMUNITY_BOUNTY -> stringResource(R.string.route_community_bounty)
+    Routes.CITIZEN_REPORT -> stringResource(R.string.route_citizen_report)
+    Routes.PANCHAYAT_PROFILE -> stringResource(R.string.route_panchayat_profile)
+    Routes.AUDIT_LOGS -> stringResource(R.string.route_audit_logs)
+    Routes.NOTIFICATIONS -> stringResource(R.string.route_notifications)
+    Routes.USER_MANAGEMENT -> stringResource(R.string.route_user_management)
+    Routes.PROFILE -> stringResource(R.string.route_profile)
+    else -> stringResource(R.string.app_name)
 }

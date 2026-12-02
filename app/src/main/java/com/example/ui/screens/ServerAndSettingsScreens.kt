@@ -39,8 +39,8 @@ fun ServerConfigScreen(
     ) {
         item {
             SectionHeader(
-                title = "FastAPI Backend Server",
-                subtitle = "Configurable endpoint — never hardcoded to localhost"
+                title = stringResource(R.string.srv_title),
+                subtitle = stringResource(R.string.srv_sub)
             )
         }
 
@@ -54,7 +54,7 @@ fun ServerConfigScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.Dns, contentDescription = null, tint = CivicBluePrimary)
-                            Text("Connection Status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.srv_conn_status), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         }
                         ConnectionStatusPill(isLive = conn.isLive, onClick = { onTestConnection(urlInput) })
                     }
@@ -62,7 +62,7 @@ fun ServerConfigScreen(
                     OutlinedTextField(
                         value = urlInput,
                         onValueChange = { urlInput = it },
-                        label = { Text("Server URL") },
+                        label = { Text(stringResource(R.string.srv_url_label)) },
                         placeholder = { Text("http://10.0.2.2:8000") },
                         singleLine = true,
                         modifier = Modifier
@@ -73,11 +73,11 @@ fun ServerConfigScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(
                             onClick = { urlInput = "http://10.0.2.2:8000" },
-                            label = { Text("Emulator (10.0.2.2)") }
+                            label = { Text(stringResource(R.string.srv_chip_emulator)) }
                         )
                         AssistChip(
                             onClick = { urlInput = "http://192.168.1.100:8000" },
-                            label = { Text("LAN Wi-Fi") }
+                            label = { Text(stringResource(R.string.srv_chip_lan)) }
                         )
                     }
 
@@ -92,11 +92,11 @@ fun ServerConfigScreen(
                         if (conn.isChecking) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                             Spacer(Modifier.width(8.dp))
-                            Text("Checking /health...")
+                            Text(stringResource(R.string.srv_checking))
                         } else {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Test Connection (GET /health)")
+                            Text(stringResource(R.string.srv_test_btn))
                         }
                     }
 
@@ -115,7 +115,7 @@ fun ServerConfigScreen(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Configured FastAPI Endpoints", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.srv_endpoints_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val endpoints = listOf(
                         "GET /health",
                         "GET /api/panchayats • GET /api/issues • POST /api/issues",
@@ -148,8 +148,8 @@ fun SettingsScreen(
     ) {
         item {
             SectionHeader(
-                title = "Language & Accessibility",
-                subtitle = "Resource-backed translations (English, தமிழ், हिन्दी)"
+                title = stringResource(R.string.set_title),
+                subtitle = stringResource(R.string.set_sub)
             )
         }
         item {
@@ -159,7 +159,8 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp),
+                                .heightIn(min = 48.dp)
+                                .testTag("settings_lang_${lang.code}"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -186,18 +187,18 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             Card(colors = CardDefaults.cardColors(containerColor = CivicBluePrimary)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "CIVICNEXUS",
+                        stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        "AICTE Rural Internship — PAI Theme 8: Panchayat with Good Governance",
+                        stringResource(R.string.about_theme),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                     )
                     Text(
-                        "Target Panchayats: Moulivakkam & Salamangalam, Kundrathur Block, Kancheepuram District, Tamil Nadu.",
+                        stringResource(R.string.about_panchayats),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                     )
@@ -207,7 +208,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Innovation Summary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.about_innovation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.evaluation_story), style = MaterialTheme.typography.bodyMedium)
                 }
             }

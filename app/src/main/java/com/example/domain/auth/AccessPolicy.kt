@@ -209,18 +209,34 @@ object AccessPolicy {
             UserRole.PANCHAYAT_OFFICIAL -> !issue.isSensitive || issue.assignedResolverId == session.linkedResolverId
             UserRole.RESOLVER_DEPT, UserRole.NGO_CSR -> {
                 val resolverId = session.linkedResolverId
-                (resolverId != null && issue.assignedResolverId == resolverId) ||
-                    (!issue.isSensitive && issue.status in listOf(
-                        IssueStatus.ASSIGNED.displayName,
-                        IssueStatus.IN_PROGRESS.displayName,
-                        IssueStatus.VERIFICATION.displayName
-                    ) && resolverId == null)
+                resolverId != null && issue.assignedResolverId == resolverId
             }
             UserRole.CITIZEN -> {
                 // Citizen sees all their own reports plus non-sensitive community issues (redacted)
                 issue.citizenId == session.userId || !issue.isSensitive
             }
             UserRole.PUBLIC_VIEWER -> !issue.isSensitive
+        }
+    }
+
+    fun canViewInitiative(session: AuthSession?, initiative: CommunityInitiative): Boolean {
+        if (session == null || session.isExpired || session.accountStatus == AccountStatus.DEACTIVATED) {
+            return false
+        }
+        if (session.role != UserRole.SUPER_ADMIN &&
+            session.role != UserRole.PUBLIC_VIEWER &&
+            initiative.panchayatId != session.panchayatId
+        ) {
+            return false
+        }
+        return when (session.role) {
+            UserRole.SUPER_ADMIN, UserRole.PANCHAYAT_ADMIN, UserRole.PANCHAYAT_OFFICIAL -> true
+            UserRole.NGO_CSR, UserRole.CITIZEN, UserRole.PUBLIC_VIEWER, UserRole.RESOLVER_DEPT -> {
+                initiative.status !in setOf(
+                    BountyStatus.PLANNED.label,
+                    BountyStatus.APPROVAL_PENDING.label
+                )
+            }
         }
     }
 
@@ -256,6 +272,7 @@ object AccessPolicy {
             Routes.USER_MANAGEMENT -> Permission.MANAGE_USERS in session.permissions ||
                 Permission.MANAGE_PANCHAYATS in session.permissions
             Routes.SERVER -> session.role in setOf(UserRole.SUPER_ADMIN, UserRole.PANCHAYAT_ADMIN)
+            Routes.COMMUNITY_BOUNTY -> Permission.VIEW_DASHBOARD in session.permissions
             else -> true
         }
     }

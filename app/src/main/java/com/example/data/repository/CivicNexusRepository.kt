@@ -8,6 +8,7 @@ import com.example.data.model.*
 import com.example.data.remote.*
 import com.example.domain.auth.*
 import com.example.domain.engine.*
+import com.example.domain.util.MultilingualCivicHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,11 +97,58 @@ class CivicNexusRepository(
             .map { AccessPolicy.redactIssueForRole(session, it) }
     }
 
+    fun filterInitiativesForSession(
+        initiatives: List<CommunityInitiative>,
+        session: AuthSession?
+    ): List<CommunityInitiative> {
+        if (session == null) return emptyList()
+        return initiatives.filter { AccessPolicy.canViewInitiative(session, it) }
+    }
+
     suspend fun initialize() {
         SeedDataGenerator.seedIfEmpty(dao, appContext)
         val savedUrl = settings.serverUrlFlow.first()
         baseUrlInterceptor.setBaseUrl(savedUrl)
         _connectionStatus.value = _connectionStatus.value.copy(serverUrl = savedUrl)
+        revalidatePersistedSession()
+    }
+
+    suspend fun revalidatePersistedSession() {
+        val session = settings.persistedSessionFlow.first()
+        if (session == null || session.isExpired) {
+            baseUrlInterceptor.setGovernanceContext(null, null, null)
+            if (session != null) settings.clearAuthSession()
+            return
+        }
+        if (session.role == UserRole.PUBLIC_VIEWER) {
+            baseUrlInterceptor.setGovernanceContext(session.panchayatId, session.role.name, session.userId)
+            return
+        }
+        val dbUser = dao.getUserById(session.userId)
+        if (dbUser == null || dbUser.accountStatus == AccountStatus.DEACTIVATED.name) {
+            baseUrlInterceptor.setGovernanceContext(null, null, null)
+            settings.clearAuthSession()
+            return
+        }
+        val dbVerif = runCatching { VerificationStatus.valueOf(dbUser.verificationStatus) }
+            .getOrDefault(session.verificationStatus)
+        val dbAcct = runCatching { AccountStatus.valueOf(dbUser.accountStatus) }
+            .getOrDefault(session.accountStatus)
+        val effective = if (
+            dbVerif != session.verificationStatus ||
+            dbAcct != session.accountStatus ||
+            dbUser.linkedResolverId != session.linkedResolverId
+        ) {
+            session.copy(
+                verificationStatus = dbVerif,
+                accountStatus = dbAcct,
+                linkedResolverId = dbUser.linkedResolverId,
+                permissions = AccessPolicy.permissionsFor(session.role, dbVerif)
+            ).also { settings.saveAuthSession(it) }
+        } else {
+            session
+        }
+        baseUrlInterceptor.setGovernanceContext(effective.panchayatId, effective.role.name, effective.userId)
     }
 
     suspend fun setRoleMode(mode: AppRoleMode) = settings.saveRoleMode(mode)
@@ -136,7 +184,10 @@ class CivicNexusRepository(
                     targetUserId = null,
                     title = "Verification Requested",
                     message = "${result.session.displayName} (${result.session.role.label}) registered with PENDING verification.",
-                    createdAtMillis = System.currentTimeMillis()
+                    createdAtMillis = System.currentTimeMillis(),
+                    titleKey = "notif_verif_req_title",
+                    messageKey = "notif_verif_req_msg",
+                    messageArgsCsv = "${result.session.displayName}|${result.session.role.name}"
                 )
             )
         }
@@ -149,6 +200,14 @@ class CivicNexusRepository(
             onSessionEstablished(result.session, "OTP_VERIFIED")
         }
         return result
+    }
+
+    suspend fun resendSimulatedOtp(userId: String): AuthResult {
+        return authProvider.resendSimulatedOtp(userId)
+    }
+
+    suspend fun requestPasswordResetOtp(identifier: String): AuthResult {
+        return authProvider.requestPasswordResetOtp(identifier)
     }
 
     suspend fun resetPasswordWithOtp(
@@ -192,6 +251,7 @@ class CivicNexusRepository(
             )
         }
         settings.clearAuthSession()
+        baseUrlInterceptor.setGovernanceContext(null, null, null)
     }
 
     suspend fun updateUserProfile(
@@ -272,6 +332,7 @@ class CivicNexusRepository(
             newStatus = AccountStatus.DEACTIVATED.name
         )
         settings.clearAuthSession()
+        baseUrlInterceptor.setGovernanceContext(null, null, null)
         return GovernanceMutationResult.Success(Unit, "Account deactivated and signed out.")
     }
 
@@ -279,6 +340,7 @@ class CivicNexusRepository(
         settings.saveAuthSession(session)
         settings.saveActivePanchayatId(session.panchayatId)
         settings.saveRoleMode(session.role.toLegacyMode())
+        baseUrlInterceptor.setGovernanceContext(session.panchayatId, session.role.name, session.userId)
         if (session.role != UserRole.PUBLIC_VIEWER) {
             recordAuditLog(
                 session = session,
@@ -362,7 +424,8 @@ class CivicNexusRepository(
                         category = issue.category,
                         lat = issue.lat,
                         lng = issue.lng,
-                        peopleAffected = issue.peopleAffected
+                        peopleAffected = issue.peopleAffected,
+                        originalLanguage = issue.originalLanguage
                     )
                 )
             }
@@ -390,8 +453,15 @@ class CivicNexusRepository(
         citizenId: String? = null,
         villageId: String? = null,
         isSensitive: Boolean = false,
-        session: AuthSession? = null
+        session: AuthSession? = null,
+        villageName: String? = null
     ): Issue {
+        if (session != null) {
+            val access = AccessPolicy.checkAccess(session, Permission.SUBMIT_PROBLEM, panchayatId)
+            if (!access.allowed) {
+                throw SecurityException(access.reason ?: "Not authorized to submit problem")
+            }
+        }
         val now = System.currentTimeMillis()
         val id = "issue-cit-${now.toString().takeLast(6)}"
         val seq = (dao.getIssueCountForPanchayat(panchayatId) + 1).coerceAtLeast(1)
@@ -401,6 +471,16 @@ class CivicNexusRepository(
             else -> panchayatId.take(3).uppercase(Locale.ROOT).padEnd(3, 'X')
         }
         val complaintCode = String.format(Locale.US, "CNX-%s-2026-%05d", pCode, seq)
+
+        val fallbackLang = settings.languageFlow.first()
+        val detectedLang = MultilingualCivicHelper.detectInputLanguage(title, description, fallbackLang)
+        val (translatedTitle, translatedDesc) = MultilingualCivicHelper.generatePrototypeEnglishTranslation(
+            title = title.trim(),
+            description = description.trim(),
+            sourceLangCode = detectedLang,
+            category = category,
+            wardNumber = wardNumber
+        )
 
         val draft = Issue(
             id = id,
@@ -431,7 +511,11 @@ class CivicNexusRepository(
             villageId = villageId,
             isSensitive = isSensitive,
             priorityApprovalStatus = "AI_SUGGESTED",
-            syncStatus = if (_connectionStatus.value.isLive) "SYNCED" else "QUEUED_OFFLINE"
+            syncStatus = if (_connectionStatus.value.isLive) "SYNCED" else "QUEUED_OFFLINE",
+            originalLanguage = detectedLang,
+            translatedTitleEn = translatedTitle,
+            translatedDescriptionEn = translatedDesc,
+            villageName = villageName
         )
         val priority = PriorityEngine.calculatePriority(draft)
         var finalized = draft.copy(
@@ -454,7 +538,8 @@ class CivicNexusRepository(
                         category = finalized.category,
                         lat = lat,
                         lng = lng,
-                        peopleAffected = peopleAffected
+                        peopleAffected = peopleAffected,
+                        originalLanguage = detectedLang
                     )
                 ).isSuccessful
             }.getOrDefault(false)
@@ -472,7 +557,7 @@ class CivicNexusRepository(
                 recordId = finalized.id,
                 previousStatus = "NEW",
                 newStatus = finalized.status,
-                notes = "Complaint ID $complaintCode (${finalized.syncStatus})"
+                notes = "Complaint ID $complaintCode [$detectedLang] (${finalized.syncStatus})"
             )
             dao.insertNotification(
                 AppNotificationRecord(
@@ -482,7 +567,10 @@ class CivicNexusRepository(
                     title = "Complaint Logged: $complaintCode",
                     message = "Your ${category.displayName} report in Ward $wardNumber received AI priority ${finalized.priorityScore}/100.",
                     relatedIssueId = finalized.id,
-                    createdAtMillis = now
+                    createdAtMillis = now,
+                    titleKey = "notif_complaint_logged_title",
+                    messageKey = "notif_complaint_logged_msg",
+                    messageArgsCsv = "$complaintCode|${category.displayName}|$wardNumber|${finalized.priorityScore}"
                 )
             )
         }
@@ -643,15 +731,19 @@ class CivicNexusRepository(
             previousStatus = issue.status,
             newStatus = "${IssueStatus.ASSIGNED.displayName} (${match.resolver.name})"
         )
+        val issueCode = issue.complaintCode.ifBlank { issue.id }
         dao.insertNotification(
             AppNotificationRecord(
                 id = "notif_${System.currentTimeMillis()}_asgn",
                 panchayatId = issue.panchayatId,
                 targetUserId = issue.citizenId,
-                title = "Resolver Assigned (${issue.complaintCode.ifBlank { issue.id }})",
+                title = "Resolver Assigned ($issueCode)",
                 message = "${match.resolver.name} assigned under ${match.recommendedTrack.label}.",
                 relatedIssueId = issue.id,
-                createdAtMillis = System.currentTimeMillis()
+                createdAtMillis = System.currentTimeMillis(),
+                titleKey = "notif_resolver_assigned_title",
+                messageKey = "notif_resolver_assigned_msg",
+                messageArgsCsv = "$issueCode|${match.resolver.name}|${match.recommendedTrack.label}"
             )
         )
         return GovernanceMutationResult.Success(Unit, "Assigned ${match.resolver.name}")
@@ -667,13 +759,11 @@ class CivicNexusRepository(
         if (!access.allowed || session == null) {
             return GovernanceMutationResult.Denied(access.reason ?: "Status update denied.")
         }
-        // Resolvers/NGOs can only mutate cases assigned to their linked organisation (or unassigned if null)
+        // Resolvers/NGOs can only mutate cases explicitly assigned to their linked organisation
         if (session.role in setOf(UserRole.RESOLVER_DEPT, UserRole.NGO_CSR) &&
-            session.linkedResolverId != null &&
-            issue.assignedResolverId != null &&
-            issue.assignedResolverId != session.linkedResolverId
+            (session.linkedResolverId == null || issue.assignedResolverId != session.linkedResolverId)
         ) {
-            return GovernanceMutationResult.Denied("Case is assigned to another resolver organisation.")
+            return GovernanceMutationResult.Denied("Case is not assigned to your resolver/NGO organisation.")
         }
         dao.updateIssueStatus(issue.id, newStatus.displayName)
         recordAuditLog(
@@ -922,7 +1012,10 @@ class CivicNexusRepository(
                 targetUserId = targetUser.id,
                 title = "Account Status Updated",
                 message = "Your ${targetUser.roleMode} account verification is now ${newVerificationStatus.label}.",
-                createdAtMillis = System.currentTimeMillis()
+                createdAtMillis = System.currentTimeMillis(),
+                titleKey = "notif_account_status_title",
+                messageKey = "notif_account_status_msg",
+                messageArgsCsv = "${targetUser.roleMode}|${newVerificationStatus.label}"
             )
         )
         return GovernanceMutationResult.Success(Unit, "${targetUser.displayName}: ${newVerificationStatus.label}")

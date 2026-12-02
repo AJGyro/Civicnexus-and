@@ -12,21 +12,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.*
 import com.example.domain.auth.AccessPolicy
+import com.example.domain.util.LocaleFormatter
+import com.example.domain.util.LocaleFormatter.labelRes
 import com.example.ui.components.ProvenanceBadge
 import com.example.ui.components.RiskBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.CivicNexusUiState
 import com.example.ui.viewmodel.Routes
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ResolverAndNgoDashboard(
@@ -35,6 +37,8 @@ fun ResolverAndNgoDashboard(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val lang = uiState.language
     val session = uiState.authSession
     val cases = uiState.assignedCases
     val canUpdate = session != null && Permission.UPDATE_CASE_STATUS in session.permissions
@@ -50,20 +54,20 @@ fun ResolverAndNgoDashboard(
             Card(colors = CardDefaults.cardColors(containerColor = CivicBluePrimary)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "${session?.organizationName ?: session?.role?.label ?: "Partner Portal"} • ${uiState.activePanchayat?.name ?: ""}",
+                        text = "${session?.organizationName ?: session?.role?.let { stringResource(it.labelRes()) } ?: ""} • ${uiState.activePanchayat?.name ?: ""}",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        text = "Assigned civic work execution & completion evidence portal. Citizen contact numbers remain protected.",
+                        text = stringResource(R.string.res_portal_sub),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                     )
                     if (session?.verificationStatus != VerificationStatus.VERIFIED) {
                         Surface(color = RiskMediumBg, shape = RoundedCornerShape(6.dp)) {
                             Text(
-                                text = "Verification Pending — Status mutations disabled until approved by Panchayat Admin.",
+                                text = stringResource(R.string.res_pending_banner),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = RiskMediumColor,
                                 fontWeight = FontWeight.Bold,
@@ -77,15 +81,19 @@ fun ResolverAndNgoDashboard(
 
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatChipCard("Assigned Cases", "${cases.size}", Modifier.weight(1f))
                 StatChipCard(
-                    "In Progress",
-                    "${cases.count { it.status == IssueStatus.IN_PROGRESS.displayName }}",
+                    stringResource(R.string.res_stat_assigned),
+                    LocaleFormatter.formatNumber(cases.size, lang),
                     Modifier.weight(1f)
                 )
                 StatChipCard(
-                    "Verification",
-                    "${cases.count { it.status == IssueStatus.VERIFICATION.displayName }}",
+                    stringResource(R.string.issue_status_in_progress),
+                    LocaleFormatter.formatNumber(cases.count { it.status == IssueStatus.IN_PROGRESS.displayName }, lang),
+                    Modifier.weight(1f)
+                )
+                StatChipCard(
+                    stringResource(R.string.issue_status_verification),
+                    LocaleFormatter.formatNumber(cases.count { it.status == IssueStatus.VERIFICATION.displayName }, lang),
                     Modifier.weight(1f)
                 )
             }
@@ -93,8 +101,8 @@ fun ResolverAndNgoDashboard(
 
         item {
             SectionHeader(
-                title = "Assigned Panchayat Cases",
-                subtitle = "Strictly scoped to authorised organisation & Panchayat",
+                title = stringResource(R.string.res_assigned_section),
+                subtitle = stringResource(R.string.res_assigned_sub),
                 provenance = DataProvenance.SYNTHETIC_PROTOTYPE
             )
         }
@@ -103,9 +111,9 @@ fun ResolverAndNgoDashboard(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("No cases currently assigned to your organisation.", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.res_empty_title), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Panchayat Officials assign cases from the Resolver Matching workflow.",
+                            stringResource(R.string.res_empty_sub),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -124,7 +132,7 @@ fun ResolverAndNgoDashboard(
                             RiskBadge(issue.recurrenceLevel)
                         }
                         Text(
-                            "${issue.complaintCode.ifBlank { issue.id }} • Ward ${issue.wardNumber} • ${issue.category} • Status: ${issue.status}",
+                            "${issue.complaintCode.ifBlank { issue.id }} • ${stringResource(R.string.prob_ward_n, issue.wardNumber)} • ${LocaleFormatter.localizedIssueCategory(context, issue.category)} • ${LocaleFormatter.localizedIssueStatus(context, issue.status)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -135,7 +143,7 @@ fun ResolverAndNgoDashboard(
                                     enabled = canUpdate,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Accept & Start")
+                                    Text(stringResource(R.string.res_btn_accept_start))
                                 }
                             } else if (issue.status == IssueStatus.IN_PROGRESS.displayName) {
                                 Button(
@@ -144,7 +152,7 @@ fun ResolverAndNgoDashboard(
                                     colors = ButtonDefaults.buttonColors(containerColor = CivicEmeraldSecondary),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Mark Completed")
+                                    Text(stringResource(R.string.res_btn_mark_completed))
                                 }
                             }
                             OutlinedButton(
@@ -152,9 +160,43 @@ fun ResolverAndNgoDashboard(
                                 enabled = canUpdate,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Upload Evidence")
+                                Text(stringResource(R.string.res_btn_upload_evidence))
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        if (session?.role == UserRole.NGO_CSR && uiState.communityInitiatives.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.ngo_opportunities_title),
+                    subtitle = stringResource(R.string.ngo_opportunities_sub),
+                    provenance = DataProvenance.SYNTHETIC_PROTOTYPE
+                )
+            }
+            items(uiState.communityInitiatives, key = { "ngo_opp_${it.id}" }) { initiative ->
+                Card(
+                    modifier = Modifier.testTag("ngo_opportunity_card_${initiative.id}"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                initiative.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            RiskBadge(initiative.status)
+                        }
+                        Text(initiative.needSummary, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${initiative.supportPartnerType} • ${LocaleFormatter.formatCurrencyInr(initiative.estimatedNeedInr, lang)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CivicEmeraldSecondary
+                        )
                     }
                 }
             }
@@ -179,6 +221,7 @@ fun PanchayatProfileScreen(
     modifier: Modifier = Modifier
 ) {
     val active = uiState.activePanchayat
+    val lang = uiState.language
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -190,18 +233,23 @@ fun PanchayatProfileScreen(
             Card(colors = CardDefaults.cardColors(containerColor = CivicBluePrimary)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "${active?.name ?: "Moulivakkam"} Gram Panchayat",
+                        text = stringResource(R.string.panchayat_gp_title, active?.name ?: "Moulivakkam"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        text = "${active?.blockName ?: "Kundrathur"} Block • ${active?.districtName ?: "Kancheepuram"} District • ${active?.stateName ?: "Tamil Nadu"}",
+                        text = stringResource(
+                            R.string.panchayat_hierarchy,
+                            active?.blockName ?: "Kundrathur",
+                            active?.districtName ?: "Kancheepuram",
+                            active?.stateName ?: "Tamil Nadu"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                     )
                     Text(
-                        text = "LGD Code: ${active?.lgdCode ?: "-"} • Pincode: ${active?.pincode ?: "-"} • Status: ${active?.status ?: "ACTIVE"}",
+                        text = "LGD: ${active?.lgdCode ?: "-"} • Pincode: ${active?.pincode ?: "-"} • ${active?.status ?: "ACTIVE"}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                     )
@@ -212,24 +260,25 @@ fun PanchayatProfileScreen(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Administrative Profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    ProfileKeyValue("Panchayat Office", active?.contactOffice ?: "-")
-                    ProfileKeyValue("Wards", "${active?.wardCount ?: uiState.wards.size}")
-                    ProfileKeyValue("Mapped Villages", "${uiState.villages.size}")
+                    Text(stringResource(R.string.panchayat_admin_profile), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    ProfileKeyValue(stringResource(R.string.panchayat_office), active?.contactOffice ?: "-")
+                    ProfileKeyValue(stringResource(R.string.panchayat_wards), LocaleFormatter.formatNumber(active?.wardCount ?: uiState.wards.size, lang))
+                    ProfileKeyValue(stringResource(R.string.panchayat_villages), LocaleFormatter.formatNumber(uiState.villages.size, lang))
                     ProfileKeyValue(
-                        "Official Census Population",
-                        active?.officialPopulation?.toString() ?: "Data unavailable (no unverified figure invented)"
+                        stringResource(R.string.panchayat_census_pop),
+                        active?.officialPopulation?.let { LocaleFormatter.formatNumber(it, lang) }
+                            ?: stringResource(R.string.official_pop_unavailable)
                     )
-                    ProfileKeyValue("Last Updated", active?.lastUpdatedDate ?: "2025-11-15")
-                    ProfileKeyValue("Government Works Listed", "${uiState.works.size}")
+                    ProfileKeyValue(stringResource(R.string.panchayat_last_updated), active?.lastUpdatedDate ?: "2025-11-15")
+                    ProfileKeyValue(stringResource(R.string.panchayat_works_listed), LocaleFormatter.formatNumber(uiState.works.size, lang))
                 }
             }
         }
 
         item {
             SectionHeader(
-                title = "Dataset Provenance & Sources",
-                subtitle = "Every dataset in this Panchayat discloses its origin",
+                title = stringResource(R.string.panchayat_provenance_title),
+                subtitle = stringResource(R.string.panchayat_provenance_sub),
                 provenance = DataProvenance.OFFICIAL_PUBLIC
             )
         }
@@ -242,7 +291,7 @@ fun PanchayatProfileScreen(
                     }
                     Text(src.description, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "Source Date: ${src.referenceDate} • Collected: ${src.collectionDate}",
+                        "${src.referenceDate} • ${src.collectionDate}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -255,7 +304,7 @@ fun PanchayatProfileScreen(
                 onClick = { onNavigate(Routes.DATA_SOURCES) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Open Full Data Transparency Ledger")
+                Text(stringResource(R.string.panchayat_open_ledger))
             }
         }
     }
@@ -280,6 +329,7 @@ fun SuperAdminUsersAndPanchayatsScreen(
     onVerifyUser: (UserProfile, VerificationStatus, AccountStatus) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isSuperAdmin = uiState.authSession?.role == UserRole.SUPER_ADMIN
     var showAddPanchayatDialog by remember { mutableStateOf(false) }
 
@@ -298,8 +348,8 @@ fun SuperAdminUsersAndPanchayatsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader(
-                        title = "Multi-Panchayat Directory (${uiState.panchayats.size})",
-                        subtitle = "Add or activate Panchayats dynamically",
+                        title = stringResource(R.string.admin_panchayat_dir, uiState.panchayats.size),
+                        subtitle = stringResource(R.string.admin_panchayat_dir_sub),
                         modifier = Modifier.weight(1f)
                     )
                     Button(
@@ -308,7 +358,7 @@ fun SuperAdminUsersAndPanchayatsScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add Panchayat")
+                        Text(stringResource(R.string.admin_add_panchayat))
                     }
                 }
             }
@@ -324,10 +374,14 @@ fun SuperAdminUsersAndPanchayatsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("${p.name} (${p.status})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("${p.blockName} Block • LGD ${p.lgdCode} • ${p.wardCount} Wards", style = MaterialTheme.typography.bodySmall)
+                            Text("${p.blockName} • LGD ${p.lgdCode} • ${p.wardCount} ${stringResource(R.string.panchayat_wards)}", style = MaterialTheme.typography.bodySmall)
                         }
                         OutlinedButton(onClick = { onTogglePanchayatStatus(p) }) {
-                            Text(if (p.status == "ACTIVE") "Disable" else "Enable")
+                            Text(
+                                stringResource(
+                                    if (p.status == "ACTIVE") R.string.admin_disable else R.string.admin_enable
+                                )
+                            )
                         }
                     }
                 }
@@ -336,8 +390,8 @@ fun SuperAdminUsersAndPanchayatsScreen(
 
         item {
             SectionHeader(
-                title = "User & Partner Verification (${uiState.managedUsers.size})",
-                subtitle = "Approve or suspend Panchayat Officials, Resolvers & NGOs"
+                title = stringResource(R.string.admin_user_verif_title, uiState.managedUsers.size),
+                subtitle = stringResource(R.string.admin_user_verif_sub)
             )
         }
 
@@ -348,7 +402,7 @@ fun SuperAdminUsersAndPanchayatsScreen(
                         Column(Modifier.weight(1f)) {
                             Text(user.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
-                                "${user.roleMode} • ${user.panchayatName.ifBlank { user.panchayatId }}",
+                                "${LocaleFormatter.localizedUserRole(context, user.roleMode)} • ${user.panchayatName.ifBlank { user.panchayatId }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = CivicBluePrimary
                             )
@@ -356,10 +410,10 @@ fun SuperAdminUsersAndPanchayatsScreen(
                         RiskBadge(user.verificationStatus)
                     }
                     if (!user.organizationName.isNullOrBlank()) {
-                        Text("Org: ${user.organizationName} (Reg: ${user.registrationNumber ?: "-"})", style = MaterialTheme.typography.bodySmall)
+                        Text("${user.organizationName} (${user.registrationNumber ?: "-"})", style = MaterialTheme.typography.bodySmall)
                     }
                     Text(
-                        "Account: ${user.accountStatus} • ${if (user.isDemoAccount) "DEMO ACCOUNT" else user.email}",
+                        "${user.accountStatus} • ${if (user.isDemoAccount) stringResource(R.string.auth_demo_badge) else user.email}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -370,20 +424,20 @@ fun SuperAdminUsersAndPanchayatsScreen(
                                     onClick = { onVerifyUser(user, VerificationStatus.VERIFIED, AccountStatus.ACTIVE) },
                                     colors = ButtonDefaults.buttonColors(containerColor = CivicEmeraldSecondary)
                                 ) {
-                                    Text("Approve")
+                                    Text(stringResource(R.string.admin_btn_approve))
                                 }
                             }
                             if (user.accountStatus != AccountStatus.DEACTIVATED.name) {
                                 OutlinedButton(
                                     onClick = { onVerifyUser(user, VerificationStatus.SUSPENDED, AccountStatus.DEACTIVATED) }
                                 ) {
-                                    Text("Deactivate")
+                                    Text(stringResource(R.string.admin_btn_deactivate))
                                 }
                             } else {
                                 OutlinedButton(
                                     onClick = { onVerifyUser(user, VerificationStatus.VERIFIED, AccountStatus.ACTIVE) }
                                 ) {
-                                    Text("Reactivate")
+                                    Text(stringResource(R.string.admin_btn_reactivate))
                                 }
                             }
                         }
@@ -420,20 +474,20 @@ private fun AddPanchayatDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add New Panchayat") },
+        title = { Text(stringResource(R.string.admin_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Panchayat Name") }, singleLine = true)
-                OutlinedTextField(value = block, onValueChange = { block = it }, label = { Text("Block") }, singleLine = true)
-                OutlinedTextField(value = district, onValueChange = { district = it }, label = { Text("District") }, singleLine = true)
-                OutlinedTextField(value = state, onValueChange = { state = it }, label = { Text("State") }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.admin_field_panchayat_name)) }, singleLine = true)
+                OutlinedTextField(value = block, onValueChange = { block = it }, label = { Text(stringResource(R.string.admin_field_block)) }, singleLine = true)
+                OutlinedTextField(value = district, onValueChange = { district = it }, label = { Text(stringResource(R.string.admin_field_district)) }, singleLine = true)
+                OutlinedTextField(value = state, onValueChange = { state = it }, label = { Text(stringResource(R.string.admin_field_state)) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = lgd, onValueChange = { lgd = it }, label = { Text("LGD Code") }, modifier = Modifier.weight(1f), singleLine = true)
-                    OutlinedTextField(value = pincode, onValueChange = { pincode = it }, label = { Text("Pincode") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = lgd, onValueChange = { lgd = it }, label = { Text(stringResource(R.string.admin_field_lgd)) }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = pincode, onValueChange = { pincode = it }, label = { Text(stringResource(R.string.admin_field_pincode)) }, modifier = Modifier.weight(1f), singleLine = true)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = wardsText, onValueChange = { wardsText = it.filter { c -> c.isDigit() } }, label = { Text("Wards") }, modifier = Modifier.weight(1f), singleLine = true)
-                    OutlinedTextField(value = office, onValueChange = { office = it }, label = { Text("Office Name") }, modifier = Modifier.weight(1.6f), singleLine = true)
+                    OutlinedTextField(value = wardsText, onValueChange = { wardsText = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.admin_field_wards)) }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = office, onValueChange = { office = it }, label = { Text(stringResource(R.string.admin_field_office)) }, modifier = Modifier.weight(1.6f), singleLine = true)
                 }
             }
         },
@@ -441,11 +495,11 @@ private fun AddPanchayatDialog(
             Button(onClick = {
                 onCreate(name, block, district, state, lgd, pincode, wardsText.toIntOrNull() ?: 6, office)
             }) {
-                Text("Create")
+                Text(stringResource(R.string.action_create))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -455,8 +509,7 @@ fun AuditLogsScreen(
     uiState: CivicNexusUiState,
     modifier: Modifier = Modifier
 ) {
-    val formatter = remember { SimpleDateFormat("dd MMM HH:mm:ss", Locale.getDefault()) }
-
+    val lang = uiState.language
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -466,8 +519,8 @@ fun AuditLogsScreen(
     ) {
         item {
             SectionHeader(
-                title = "Governance Audit Trail (${uiState.auditLogs.size})",
-                subtitle = "Immutable chronological log of approvals, assignments & account events"
+                title = stringResource(R.string.audit_title, uiState.auditLogs.size),
+                subtitle = stringResource(R.string.audit_sub)
             )
         }
         items(uiState.auditLogs, key = { it.id }) { log ->
@@ -475,9 +528,9 @@ fun AuditLogsScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(log.action, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = CivicBluePrimary)
-                        Text(formatter.format(Date(log.timestampMillis)), style = MaterialTheme.typography.labelSmall)
+                        Text(LocaleFormatter.formatShortDateTime(log.timestampMillis, lang), style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("${log.actorName} (${log.actorRole}) • Panchayat: ${log.panchayatId}", style = MaterialTheme.typography.bodySmall)
+                    Text("${log.actorName} (${log.actorRole}) • ${log.panchayatId}", style = MaterialTheme.typography.bodySmall)
                     Text("${log.recordType} [${log.recordId}]: ${log.previousStatus} → ${log.newStatus}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     if (log.notes.isNotBlank()) {
                         Text(log.notes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -494,6 +547,8 @@ fun NotificationsScreen(
     onMarkRead: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val lang = uiState.language
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -503,15 +558,15 @@ fun NotificationsScreen(
     ) {
         item {
             SectionHeader(
-                title = "Governance Notifications",
-                subtitle = "${uiState.unreadNotificationsCount} unread alerts"
+                title = stringResource(R.string.notif_title),
+                subtitle = stringResource(R.string.notif_unread_count, uiState.unreadNotificationsCount)
             )
         }
         if (uiState.notifications.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Text(
-                        "No notifications yet for this Panchayat session.",
+                        stringResource(R.string.notif_empty),
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -526,14 +581,24 @@ fun NotificationsScreen(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(notif.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(
+                                LocaleFormatter.resolveNotificationTitle(context, notif),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
                             if (!notif.isRead) {
                                 TextButton(onClick = { onMarkRead(notif.id) }) {
-                                    Text("Mark Read")
+                                    Text(stringResource(R.string.notif_mark_read))
                                 }
                             }
                         }
-                        Text(notif.message, style = MaterialTheme.typography.bodySmall)
+                        Text(LocaleFormatter.resolveNotificationMessage(context, notif), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            LocaleFormatter.formatShortDateTime(notif.createdAtMillis, lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -569,14 +634,14 @@ fun ProfileScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = session?.displayName ?: "Guest",
+                            text = session?.displayName ?: stringResource(R.string.role_public_viewer),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Surface(color = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(6.dp)) {
                             Text(
-                                text = session?.role?.badgeShort ?: "USER",
+                                text = session?.role?.let { stringResource(it.labelRes()) } ?: "",
                                 color = CivicBluePrimary,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -585,12 +650,12 @@ fun ProfileScreen(
                         }
                     }
                     Text(
-                        text = "${session?.role?.label ?: ""} • ${session?.panchayatName ?: uiState.activePanchayat?.name ?: ""}",
+                        text = "${session?.role?.let { stringResource(it.labelRes()) } ?: ""} • ${session?.panchayatName ?: uiState.activePanchayat?.name ?: ""}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                     )
                     Text(
-                        text = "Verification: ${session?.verificationStatus?.label ?: "Verified"}${if (session?.isDemoAccount == true) " • DEMO ACCOUNT" else ""}",
+                        text = "${session?.verificationStatus?.let { stringResource(it.labelRes()) } ?: ""}${if (session?.isDemoAccount == true) " • ${stringResource(R.string.auth_demo_badge)}" else ""}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                     )
@@ -602,23 +667,27 @@ fun ProfileScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Account Details", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        ProfileKeyValue("Email", session.email.ifBlank { "-" })
+                        Text(stringResource(R.string.profile_account_details), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        ProfileKeyValue(stringResource(R.string.profile_email), session.email.ifBlank { "-" })
                         ProfileKeyValue(
-                            "Panchayat Lock",
-                            if (AccessPolicy.canSwitchPanchayat(session)) "Multi-Panchayat Enabled" else "Locked to ${session.panchayatName}"
+                            stringResource(R.string.profile_panchayat_lock),
+                            if (AccessPolicy.canSwitchPanchayat(session)) {
+                                stringResource(R.string.profile_multi_enabled)
+                            } else {
+                                stringResource(R.string.profile_locked_to, session.panchayatName)
+                            }
                         )
                         OutlinedTextField(
                             value = nameInput,
                             onValueChange = { nameInput = it },
-                            label = { Text("Display Name") },
+                            label = { Text(stringResource(R.string.profile_display_name)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = phoneInput,
                             onValueChange = { phoneInput = it },
-                            label = { Text("Mobile Number") },
+                            label = { Text(stringResource(R.string.profile_mobile)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -626,13 +695,13 @@ fun ProfileScreen(
                             onClick = { onUpdateProfile(nameInput, phoneInput) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Save Profile Changes")
+                            Text(stringResource(R.string.profile_save_changes))
                         }
                         OutlinedButton(
                             onClick = { showChangePasswordDialog = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Change Password")
+                            Text(stringResource(R.string.profile_change_password))
                         }
                     }
                 }
@@ -642,12 +711,13 @@ fun ProfileScreen(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Preferred Language", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.preferred_language), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppLanguage.entries.forEach { lang ->
                             FilterChip(
                                 selected = uiState.language == lang,
                                 onClick = { onSwitchLanguage(lang) },
+                                modifier = Modifier.testTag("profile_lang_${lang.code}"),
                                 label = { Text(lang.displayName) }
                             )
                         }
@@ -667,7 +737,7 @@ fun ProfileScreen(
             ) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Sign Out / Switch Account", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.profile_sign_out), fontWeight = FontWeight.Bold)
             }
         }
 
@@ -678,7 +748,7 @@ fun ProfileScreen(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = RiskHighColor),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Deactivate My Account")
+                    Text(stringResource(R.string.profile_deactivate_btn))
                 }
             }
         }
@@ -689,20 +759,20 @@ fun ProfileScreen(
         var newPass by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showChangePasswordDialog = false },
-            title = { Text("Change Password") },
+            title = { Text(stringResource(R.string.profile_change_password)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = currentPass,
                         onValueChange = { currentPass = it },
-                        label = { Text("Current Password") },
+                        label = { Text(stringResource(R.string.profile_current_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = newPass,
                         onValueChange = { newPass = it },
-                        label = { Text("New Password (min 6 chars)") },
+                        label = { Text(stringResource(R.string.auth_new_password_label)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
                     )
@@ -712,11 +782,11 @@ fun ProfileScreen(
                 Button(onClick = {
                     onChangePassword(currentPass, newPass) { showChangePasswordDialog = false }
                 }) {
-                    Text("Update")
+                    Text(stringResource(R.string.action_update))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showChangePasswordDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showChangePasswordDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -724,8 +794,8 @@ fun ProfileScreen(
     if (showDeactivateDialog) {
         AlertDialog(
             onDismissRequest = { showDeactivateDialog = false },
-            title = { Text("Deactivate Account?") },
-            text = { Text("Your account will be marked INACTIVE and signed out immediately.") },
+            title = { Text(stringResource(R.string.profile_deactivate_title)) },
+            text = { Text(stringResource(R.string.profile_deactivate_body)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -734,11 +804,11 @@ fun ProfileScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RiskHighColor)
                 ) {
-                    Text("Deactivate")
+                    Text(stringResource(R.string.admin_btn_deactivate))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeactivateDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeactivateDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

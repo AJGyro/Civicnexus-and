@@ -23,11 +23,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.DataProvenance
 import com.example.data.model.GisLayer
 import com.example.data.model.IssueCluster
+import com.example.domain.util.LocaleFormatter
+import com.example.domain.util.LocaleFormatter.labelRes
 import com.example.ui.components.ProvenanceBadge
 import com.example.ui.components.RiskBadge
 import com.example.ui.theme.*
@@ -115,14 +119,20 @@ fun MapScreen(
                         Icon(Icons.Default.Layers, contentDescription = null, tint = CivicBluePrimary, modifier = Modifier.size(18.dp))
                         Column {
                             Text(
-                                text = if (!forceVectorFallback && mapsKeyAvailable) "Google Maps GIS" else "Offline GIS Mode",
+                                text = stringResource(
+                                    if (!forceVectorFallback && mapsKeyAvailable) {
+                                        R.string.gis_mode_google
+                                    } else {
+                                        R.string.gis_mode_offline
+                                    }
+                                ),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.testTag("gis_mode_label")
                             )
                             if (forceVectorFallback || !mapsKeyAvailable) {
                                 Text(
-                                    text = "Interactive vector fallback • Google Maps optional",
+                                    text = stringResource(R.string.gis_mode_fallback_sub),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -131,7 +141,11 @@ fun MapScreen(
                     }
                     if (mapsKeyAvailable) {
                         TextButton(onClick = { forceVectorFallback = !forceVectorFallback }) {
-                            Text(if (forceVectorFallback) "Use Google Maps" else "Offline GIS Mode")
+                            Text(
+                                stringResource(
+                                    if (forceVectorFallback) R.string.gis_use_google else R.string.gis_mode_offline
+                                )
+                            )
                         }
                     } else {
                         Surface(
@@ -139,7 +153,7 @@ fun MapScreen(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "Offline GIS Mode",
+                                text = stringResource(R.string.gis_mode_offline),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = SyntheticDataBadgeFg,
@@ -156,7 +170,7 @@ fun MapScreen(
                     FilterChip(
                         selected = enabled,
                         onClick = { onToggleLayer(layer) },
-                        label = { Text(layer.label, style = MaterialTheme.typography.labelSmall) },
+                        label = { Text(stringResource(layer.labelRes()), style = MaterialTheme.typography.labelSmall) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
                         )
@@ -188,25 +202,25 @@ fun MapScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Ward ${hotspot.wardNumber} • ${hotspot.category}",
+                                text = "${stringResource(R.string.prob_ward_n, hotspot.wardNumber)} • ${LocaleFormatter.localizedIssueCategory(context, hotspot.category)}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${hotspot.reportCount} prototype reports • Affected: ${hotspot.affectedPopulation}",
+                                text = "${stringResource(R.string.dl_reports_count, hotspot.reportCount)} • ${stringResource(R.string.dl_affected)}: ${hotspot.affectedPopulation}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = { onSelectHotspot(null) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close hotspot details")
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                         }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RiskBadge("Priority ${hotspot.priorityScore}")
-                        RiskBadge("Recurrence ${hotspot.recurrenceLevel}")
-                        RiskBadge("Predicted ${hotspot.predictedRisk}")
+                        RiskBadge("${hotspot.priorityScore}/100")
+                        RiskBadge(hotspot.recurrenceLevel)
+                        RiskBadge(hotspot.predictedRisk)
                     }
 
                     Row(
@@ -222,7 +236,7 @@ fun MapScreen(
                         ) {
                             Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Simulate Intervention")
+                            Text(stringResource(R.string.gis_simulate_intervention))
                         }
                     }
                 }
@@ -462,11 +476,11 @@ private fun OfflineVectorGisCanvas(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Hotspots:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.gis_hotspots_label), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 clusters.take(3).forEach { cluster ->
                     AssistChip(
                         onClick = { onSelectHotspot(cluster) },
-                        label = { Text("Ward ${cluster.wardNumber}", style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(stringResource(R.string.prob_ward_n, cluster.wardNumber), style = MaterialTheme.typography.labelSmall) }
                     )
                 }
             }

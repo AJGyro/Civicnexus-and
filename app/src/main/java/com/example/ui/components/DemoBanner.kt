@@ -12,8 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.viewmodel.DemoScript
 import com.example.ui.viewmodel.DemoState
 
@@ -71,7 +73,7 @@ fun DemoBanner(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Exit Demo"
+                            contentDescription = stringResource(R.string.demo_exit)
                         )
                     }
                 }
@@ -99,11 +101,11 @@ fun DemoBanner(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Previous step",
+                            contentDescription = stringResource(R.string.demo_prev),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Prev")
+                        Text(stringResource(R.string.demo_prev))
                     }
 
                     Text(
@@ -118,11 +120,15 @@ fun DemoBanner(
                             .heightIn(min = 40.dp)
                             .testTag("demo_next_button")
                     ) {
-                        Text(if (step.stepNumber == total) "Finish" else "Next")
+                        Text(
+                            stringResource(
+                                if (step.stepNumber == total) R.string.demo_finish else R.string.demo_next
+                            )
+                        )
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Next step",
+                            contentDescription = stringResource(R.string.demo_next),
                             modifier = Modifier.size(16.dp)
                         )
                     }

@@ -16,8 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -26,6 +28,7 @@ import com.example.data.model.DataProvenance
 import com.example.data.model.Issue
 import com.example.domain.engine.ResolverMatchResult
 import com.example.domain.engine.ResolverMatcher
+import com.example.domain.util.LocaleFormatter
 import com.example.ui.components.*
 import com.example.ui.theme.CivicBluePrimary
 import com.example.ui.theme.CivicEmeraldContainer
@@ -37,6 +40,7 @@ fun PredictionsScreen(
     uiState: CivicNexusUiState,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -46,8 +50,8 @@ fun PredictionsScreen(
     ) {
         item {
             SectionHeader(
-                title = "Predictive Risk Engine",
-                subtitle = "Moving averages, seasonal rainfall correlation & historical recurrence",
+                title = stringResource(R.string.pred_title),
+                subtitle = stringResource(R.string.pred_sub),
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
         }
@@ -55,6 +59,7 @@ fun PredictionsScreen(
         items(uiState.predictions, key = { it.id }) { pred ->
             val riskSeries = pred.trendSeriesCsv.split(",").mapNotNull { it.trim().toIntOrNull() }
             val rainSeries = pred.rainfallSeriesCsv.split(",").mapNotNull { it.trim().toIntOrNull() }
+            val catLabel = LocaleFormatter.localizedIssueCategory(context, pred.category)
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -65,12 +70,12 @@ fun PredictionsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "${pred.category} • Ward ${pred.wardNumber} (Next ${pred.horizonDays} days)",
+                                "$catLabel • ${stringResource(R.string.prob_ward_n, pred.wardNumber)} (${pred.horizonDays}d)",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "Estimated Confidence: ${pred.confidencePercent}%",
+                                stringResource(R.string.home_est_confidence, pred.confidencePercent),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = CivicBluePrimary
                             )
@@ -84,7 +89,7 @@ fun PredictionsScreen(
                     )
 
                     ExplainabilityCard(
-                        resultText = "Next ${pred.horizonDays} days Risk: ${pred.riskLevel} (Est. ${pred.confidencePercent}% confidence)",
+                        resultText = "${LocaleFormatter.localizedRiskLevel(context, pred.riskLevel)} (${pred.confidencePercent}%)",
                         whyText = pred.reason,
                         dataUsedText = pred.dataUsed,
                         limitationsText = pred.limitations,
@@ -118,8 +123,8 @@ fun ResolversScreen(
     ) {
         item {
             SectionHeader(
-                title = "Who Can Help? • Resolver Matching",
-                subtitle = "Eligibility filter applied BEFORE ranking • Emergency, Statutory & Support tracks",
+                title = stringResource(R.string.res_match_title),
+                subtitle = stringResource(R.string.res_match_sub),
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
         }
@@ -128,9 +133,9 @@ fun ResolversScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Target Issue: ${targetIssue.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(targetIssue.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Priority ${targetIssue.priorityScore}/100 • Required Track: ${eligibilityResult?.requiredTrack?.label ?: "Statutory"} • Only verified, consenting, in-coverage organisations are ranked.",
+                            "${targetIssue.priorityScore}/100 • ${eligibilityResult?.requiredTrack?.label ?: "Statutory"}",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -191,7 +196,11 @@ fun ResolversScreen(
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (alreadyAssigned) "Approved by Official" else "Official Approve & Assign")
+                            Text(
+                                stringResource(
+                                    if (alreadyAssigned) R.string.res_approved_btn else R.string.res_approve_assign_btn
+                                )
+                            )
                         }
                     }
                 }
@@ -208,12 +217,12 @@ fun ResolversScreen(
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Filtered Out Before Ranking (${ineligibleResolvers.size})",
+                            stringResource(R.string.res_filtered_title, ineligibleResolvers.size),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Ineligible organisations (unverified status, out-of-coverage, missing consent, or disallowed Emergency track) are excluded before scoring.",
+                            stringResource(R.string.res_filtered_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -225,7 +234,7 @@ fun ResolversScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    "Excluded: ${excluded.reasons.joinToString(" • ")}",
+                                    excluded.reasons.joinToString(" • "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
@@ -274,8 +283,8 @@ fun EvidenceScreen(
     ) {
         item {
             SectionHeader(
-                title = "Evidence Verification",
-                subtitle = "Perceptual dHash + SHA-256 + EXIF Timestamp/GPS • Authorised Official Sign-off Required",
+                title = stringResource(R.string.ev_title),
+                subtitle = stringResource(R.string.ev_sub),
                 provenance = DataProvenance.CIVICNEXUS_AI
             )
         }
@@ -284,13 +293,13 @@ fun EvidenceScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Authenticity Boundary Notice",
+                        stringResource(R.string.ev_boundary_title),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = CivicBluePrimary
                     )
                     Text(
-                        "CIVICNEXUS inspects actual image bytes (perceptual dHash, SHA-256 duplicate check, EXIF timestamps, and GPS tags) to assist screening. AI confidence NEVER proves an image is genuine—final approval remains exclusively with authorised Panchayat officials.",
+                        stringResource(R.string.ev_boundary_body),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -301,18 +310,18 @@ fun EvidenceScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Target: ${targetIssue?.title ?: "Ward 3 Drainage"}",
+                        targetIssue?.title ?: stringResource(R.string.cat_drainage),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("BEFORE", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ev_before), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             if (pickedBefore != null) {
                                 AsyncImage(
                                     model = pickedBefore,
-                                    contentDescription = "Before work photo",
+                                    contentDescription = stringResource(R.string.ev_before),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -321,7 +330,7 @@ fun EvidenceScreen(
                             } else {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_evidence_before),
-                                    contentDescription = "Prototype before-work drain photo",
+                                    contentDescription = stringResource(R.string.ev_before),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -336,16 +345,16 @@ fun EvidenceScreen(
                             ) {
                                 Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Pick Before", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.ev_pick_before), style = MaterialTheme.typography.labelSmall)
                             }
                         }
 
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("AFTER", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ev_after), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             if (pickedAfter != null) {
                                 AsyncImage(
                                     model = pickedAfter,
-                                    contentDescription = "After work photo",
+                                    contentDescription = stringResource(R.string.ev_after),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -354,7 +363,7 @@ fun EvidenceScreen(
                             } else {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_evidence_after),
-                                    contentDescription = "Prototype after-work clean drain photo",
+                                    contentDescription = stringResource(R.string.ev_after),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -369,7 +378,7 @@ fun EvidenceScreen(
                             ) {
                                 Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Pick After", style = MaterialTheme.typography.labelSmall)
+                                Text(stringResource(R.string.ev_pick_after), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -385,7 +394,7 @@ fun EvidenceScreen(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("Run Content Check")
+                            Text(stringResource(R.string.ev_run_check), style = MaterialTheme.typography.labelMedium)
                         }
                         Button(
                             onClick = {
@@ -399,7 +408,7 @@ fun EvidenceScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("evidence_approve_button")
                         ) {
-                            Text("Official Approve")
+                            Text(stringResource(R.string.ev_official_approve), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -414,17 +423,21 @@ fun EvidenceScreen(
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "AI-Assisted Screening Score: ${latestVerification.aiAssistedConfidencePercent}% (Not Authenticity Proof)",
+                            "${latestVerification.aiAssistedConfidencePercent}% (dHash ${latestVerification.similarityPercent}%)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = CivicEmeraldSecondary
                         )
                         Text(
-                            "Content Similarity (dHash): ${latestVerification.similarityPercent}% • Duplicate Flag: ${if (latestVerification.duplicateDetected) "YES" else "No"} • Metadata Consistent: ${if (latestVerification.metadataConsistent) "Yes" else "Needs Review"}",
+                            "Duplicate: ${latestVerification.duplicateDetected} • EXIF/Metadata Consistent: ${latestVerification.metadataConsistent}",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Authorised Official Status: ${if (latestVerification.officialApproved) "Approved & Resolved (${latestVerification.verifiedByRole})" else "Pending Official Sign-off"}",
+                            if (latestVerification.officialApproved) {
+                                "${stringResource(R.string.approval_approved)} (${latestVerification.verifiedByRole})"
+                            } else {
+                                stringResource(R.string.verification_pending)
+                            },
                             style = MaterialTheme.typography.labelLarge,
                             color = CivicBluePrimary
                         )

@@ -14,10 +14,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.UserRole
 import com.example.domain.auth.AccessPolicy
+import com.example.domain.util.LocaleFormatter.labelRes
 import com.example.ui.viewmodel.CivicNexusUiState
 import com.example.ui.viewmodel.Routes
 
@@ -39,106 +42,116 @@ fun MoreHubScreen(
     val allItems = listOf(
         MoreMenuItem(
             Routes.PANCHAYAT_PROFILE,
-            "Panchayat Profile & Sources",
-            "${uiState.activePanchayat?.name ?: "Moulivakkam"} • LGD ${uiState.activePanchayat?.lgdCode ?: "-"}",
+            stringResource(R.string.route_panchayat_profile),
+            stringResource(
+                R.string.more_panchayat_sub,
+                uiState.activePanchayat?.name ?: "Moulivakkam",
+                uiState.activePanchayat?.lgdCode ?: "-"
+            ),
             Icons.Outlined.AccountBalance,
             "more_panchayat_profile"
         ),
         MoreMenuItem(
             Routes.PREDICTIONS,
-            "Predictive Risk Engine",
-            "${uiState.predictions.size} 30-day seasonal & moving-average forecasts",
+            stringResource(R.string.route_predictions),
+            stringResource(R.string.more_predictions_sub, uiState.predictions.size),
             Icons.AutoMirrored.Outlined.TrendingUp,
             "more_predictions"
         ),
         MoreMenuItem(
             Routes.RESOLVERS,
-            "Resolver Matching",
-            "Emergency, Statutory & Support tracks with official approval",
+            stringResource(R.string.route_resolvers),
+            stringResource(R.string.more_resolvers_sub),
             Icons.Outlined.Groups,
             "more_resolvers"
         ),
         MoreMenuItem(
             Routes.EVIDENCE,
-            "Evidence Verification",
-            "Before / Work / After AI-assisted confidence & verification",
+            stringResource(R.string.route_evidence),
+            stringResource(R.string.more_evidence_sub),
             Icons.Outlined.Verified,
             "more_evidence"
         ),
         MoreMenuItem(
             Routes.GOV_WORKS,
-            "Government Works",
-            "${uiState.works.size} public baseline works (Tender vs Completed)",
+            stringResource(R.string.route_gov_works),
+            stringResource(R.string.more_works_sub, uiState.works.size),
             Icons.Outlined.Construction,
             "more_gov_works"
         ),
         MoreMenuItem(
             Routes.DATA_SOURCES,
-            "Data Sources & Transparency",
-            "Official baseline vs synthetic prototype provenance",
+            stringResource(R.string.route_data_sources),
+            stringResource(R.string.more_data_sub),
             Icons.Outlined.Policy,
             "more_data_sources"
         ),
         MoreMenuItem(
             Routes.USER_MANAGEMENT,
-            if (session?.role == UserRole.SUPER_ADMIN) "Panchayat & User Admin" else "Staff & Partner Verification",
-            "Create Panchayats & approve Official / Resolver / NGO accounts",
+            stringResource(
+                if (session?.role == UserRole.SUPER_ADMIN) {
+                    R.string.home_shortcut_panchayats_users
+                } else {
+                    R.string.home_shortcut_verify_partners
+                }
+            ),
+            stringResource(R.string.more_admin_sub),
             Icons.Outlined.AdminPanelSettings,
             "more_user_management"
         ),
         MoreMenuItem(
             Routes.AUDIT_LOGS,
-            "Governance Audit Trail",
-            "${uiState.auditLogs.size} chronological accountability records",
+            stringResource(R.string.route_audit_logs),
+            stringResource(R.string.more_audit_sub, uiState.auditLogs.size),
             Icons.Outlined.History,
             "more_audit_logs"
         ),
         MoreMenuItem(
             Routes.NOTIFICATIONS,
-            "Notifications",
-            "${uiState.unreadNotificationsCount} unread alerts",
+            stringResource(R.string.route_notifications),
+            stringResource(R.string.notif_unread_count, uiState.unreadNotificationsCount),
             Icons.Outlined.Notifications,
             "more_notifications"
         ),
         MoreMenuItem(
             Routes.EMERGENCY,
-            "Emergency & Official Contacts",
-            "Ambulance 108, Police 112, Fire 101 & Block offices",
+            stringResource(R.string.route_emergency),
+            stringResource(R.string.emerg_sub),
             Icons.Outlined.LocalHospital,
             "more_emergency"
         ),
         MoreMenuItem(
             Routes.SERVER,
-            "Server Configuration",
-            "${uiState.serverUrl} • ${if (uiState.connectionStatus.isLive) "LIVE" else "DEMO / OFFLINE"}",
+            stringResource(R.string.route_server),
+            "${uiState.serverUrl} • ${stringResource(if (uiState.connectionStatus.isLive) R.string.status_live else R.string.status_offline)}",
             Icons.Outlined.Dns,
             "more_server"
         ),
         MoreMenuItem(
             Routes.PROFILE,
-            "My Account & Role",
-            "${session?.displayName ?: "Profile"} • ${session?.role?.label ?: "Switch / Sign Out"}",
+            stringResource(R.string.route_profile),
+            "${session?.displayName ?: stringResource(R.string.route_profile)} • ${session?.role?.let { stringResource(it.labelRes()) } ?: ""}",
             Icons.Outlined.AccountCircle,
             "more_profile"
         ),
         MoreMenuItem(
             Routes.SETTINGS,
-            "Settings & Languages",
-            "English • தமிழ் • हिन्दी (${uiState.language.displayName})",
+            stringResource(R.string.route_settings),
+            stringResource(R.string.more_settings_sub, uiState.language.displayName),
             Icons.Outlined.Settings,
             "more_settings"
         ),
         MoreMenuItem(
             Routes.COMMUNITY_BOUNTY,
-            "Community Support (Secondary)",
-            "Optional CSR/NGO initiatives & verified participation ledger",
+            stringResource(R.string.route_community_bounty),
+            stringResource(R.string.more_bounty_sub),
             Icons.Outlined.VolunteerActivism,
             "more_bounty"
         ),
         MoreMenuItem(
             Routes.ABOUT,
-            "About CIVICNEXUS",
-            "AICTE Rural Internship • PAI Theme 8 architecture",
+            stringResource(R.string.route_about),
+            stringResource(R.string.more_about_sub),
             Icons.Outlined.Info,
             "more_about"
         )

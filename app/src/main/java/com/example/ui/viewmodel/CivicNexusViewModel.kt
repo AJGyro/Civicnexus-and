@@ -118,7 +118,10 @@ data class CivicNexusUiState(
         get() {
             val session = authSession ?: return emptyList()
             val resolverId = session.linkedResolverId
-            return if (resolverId != null) {
+            return if (session.role in setOf(UserRole.RESOLVER_DEPT, UserRole.NGO_CSR)) {
+                if (resolverId == null) emptyList()
+                else issues.filter { it.assignedResolverId == resolverId }
+            } else if (resolverId != null) {
                 issues.filter { it.assignedResolverId == resolverId }
             } else {
                 issues.filter {
@@ -157,6 +160,12 @@ class CivicNexusViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    init {
+        viewModelScope.launch {
+            repository.revalidatePersistedSession()
+        }
+    }
+
     private val activePanchayatId = combine(
         repository.activePanchayatIdFlow,
         persistedSession
@@ -190,8 +199,11 @@ class CivicNexusViewModel(
     private val scopedWorks = activePanchayatId.flatMapLatest { id ->
         repository.governmentWorks(id)
     }
-    private val scopedInitiatives = activePanchayatId.flatMapLatest { id ->
-        repository.communityInitiatives(id)
+    private val scopedInitiatives = combine(
+        activePanchayatId.flatMapLatest { id -> repository.communityInitiatives(id) },
+        persistedSession
+    ) { list, session ->
+        repository.filterInitiativesForSession(list, session)
     }
     private val scopedAuditLogs = persistedSession.flatMapLatest { session ->
         repository.auditLogsForSession(session)
@@ -455,6 +467,51 @@ class CivicNexusViewModel(
                 is AuthResult.Failure -> {
                     authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
                 }
+            }
+        }
+    }
+
+    fun resendOtp() {
+        val userId = authUiState.value.pendingOtpUserId ?: return
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val res = repository.resendSimulatedOtp(userId)) {
+                is AuthResult.OtpRequired -> {
+                    authUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingOtpUserId = res.userId,
+                            pendingOtpHint = res.destinationHint,
+                            simulatedOtpCode = res.simulatedPrototypeOtp,
+                            infoMessage = "New simulated OTP generated: ${res.simulatedPrototypeOtp}"
+                        )
+                    }
+                }
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+                is AuthResult.Success -> Unit
+            }
+        }
+    }
+
+    fun requestPasswordResetOtp(identifier: String) {
+        viewModelScope.launch {
+            authUiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
+            when (val res = repository.requestPasswordResetOtp(identifier)) {
+                is AuthResult.OtpRequired -> {
+                    authUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            simulatedOtpCode = res.simulatedPrototypeOtp,
+                            infoMessage = "Simulated reset OTP for ${res.destinationHint}: ${res.simulatedPrototypeOtp}"
+                        )
+                    }
+                }
+                is AuthResult.Failure -> {
+                    authUiState.update { it.copy(isLoading = false, errorMessage = res.message) }
+                }
+                is AuthResult.Success -> Unit
             }
         }
     }
@@ -824,23 +881,29 @@ class CivicNexusViewModel(
             val lat = customLat ?: ((active?.centerLat ?: 13.0215) + (wardNumber * 0.0004))
             val lng = customLng ?: ((active?.centerLng ?: 80.1443) + (wardNumber * 0.0003))
             val session = persistedSession.value
-            val created = repository.submitCitizenIssue(
-                panchayatId = uiState.value.activePanchayatId,
-                wardNumber = wardNumber,
-                title = title,
-                description = description,
-                category = category,
-                lat = lat,
-                lng = lng,
-                peopleAffected = peopleAffected,
-                contactOptional = contactOptional,
-                isEmergency = isEmergency,
-                citizenId = session?.userId,
-                villageId = villageId,
-                isSensitive = isSensitive,
-                session = session
-            )
-            snackbarMessage.value = "Submitted ${created.complaintCode} (${created.priorityScore}/100 AI Priority)"
+            val resolvedVillageName = uiState.value.villages.firstOrNull { it.id == villageId }?.name
+            try {
+                val created = repository.submitCitizenIssue(
+                    panchayatId = uiState.value.activePanchayatId,
+                    wardNumber = wardNumber,
+                    title = title,
+                    description = description,
+                    category = category,
+                    lat = lat,
+                    lng = lng,
+                    peopleAffected = peopleAffected,
+                    contactOptional = contactOptional,
+                    isEmergency = isEmergency,
+                    citizenId = session?.userId,
+                    villageId = villageId,
+                    isSensitive = isSensitive,
+                    session = session,
+                    villageName = resolvedVillageName
+                )
+                snackbarMessage.value = "Submitted ${created.complaintCode} (${created.priorityScore}/100 AI Priority)"
+            } catch (e: SecurityException) {
+                snackbarMessage.value = e.message ?: "Not authorized to submit problem"
+            }
         }
     }
 

@@ -7,21 +7,26 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.model.AppLanguage
 import com.example.data.model.AppRoleMode
 import com.example.data.model.Panchayat
 import com.example.data.model.SyncStatus
 import com.example.data.model.UserRole
 import com.example.domain.auth.AccessPolicy
 import com.example.domain.auth.AuthSession
+import com.example.domain.util.LocaleFormatter.labelRes
 import com.example.ui.theme.*
 
 @Composable
@@ -34,6 +39,8 @@ fun TopControlBar(
     syncStatus: SyncStatus = SyncStatus.OFFLINE,
     pendingSyncCount: Int = 0,
     unreadNotificationsCount: Int = 0,
+    selectedLanguage: AppLanguage = AppLanguage.ENGLISH,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onSelectPanchayat: (String) -> Unit,
     onSelectRoleMode: (AppRoleMode) -> Unit,
     onOpenServerSettings: () -> Unit,
@@ -42,6 +49,7 @@ fun TopControlBar(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var langExpanded by remember { mutableStateOf(false) }
     val activePanchayat = panchayats.firstOrNull { it.id == activePanchayatId }
     val activeName = activePanchayat?.name ?: authSession?.panchayatName ?: "Moulivakkam"
     val canSwitchPanchayat = authSession == null || AccessPolicy.canSwitchPanchayat(authSession)
@@ -72,7 +80,7 @@ fun TopControlBar(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "CIVICNEXUS",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -85,13 +93,15 @@ fun TopControlBar(
                             ) {
                                 Text(
                                     text = if (authSession.isDemoAccount) {
-                                        "${authSession.role.badgeShort} • DEMO"
+                                        "${stringResource(authSession.role.labelRes())} • DEMO"
                                     } else {
-                                        authSession.role.badgeShort
+                                        stringResource(authSession.role.labelRes())
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = CivicBlueOnContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -120,7 +130,7 @@ fun TopControlBar(
                                     )
                                     Icon(
                                         imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = "Select Panchayat"
+                                        contentDescription = stringResource(R.string.top_select_panchayat)
                                     )
                                 }
                             }
@@ -134,7 +144,7 @@ fun TopControlBar(
                                             Column {
                                                 Text(p.name, fontWeight = FontWeight.SemiBold)
                                                 Text(
-                                                    "${p.blockName} Block • ${p.lgdCode}",
+                                                    "${p.blockName} • ${p.lgdCode}",
                                                     style = MaterialTheme.typography.bodySmall
                                                 )
                                             }
@@ -156,7 +166,7 @@ fun TopControlBar(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Lock,
-                                    contentDescription = "Assigned Panchayat",
+                                    contentDescription = stringResource(R.string.top_assigned_panchayat),
                                     modifier = Modifier.size(14.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -178,10 +188,10 @@ fun TopControlBar(
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     val syncLabel = when {
-                        syncStatus == SyncStatus.SYNCING -> "SYNCING"
-                        isLive -> "ONLINE"
-                        pendingSyncCount > 0 -> "OFFLINE ($pendingSyncCount)"
-                        else -> "OFFLINE"
+                        syncStatus == SyncStatus.SYNCING -> stringResource(R.string.sync_syncing)
+                        isLive -> stringResource(R.string.sync_online)
+                        pendingSyncCount > 0 -> stringResource(R.string.sync_offline_count, pendingSyncCount)
+                        else -> stringResource(R.string.sync_offline)
                     }
                     Surface(
                         color = if (isLive) CivicEmeraldContainer else SyntheticDataBadgeBg,
@@ -193,15 +203,51 @@ fun TopControlBar(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isLive) CivicEmeraldSecondary else SyntheticDataBadgeFg,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                         )
+                    }
+
+                    Box {
+                        IconButton(
+                            onClick = { langExpanded = true },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("topbar_language_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = stringResource(R.string.top_select_language),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = langExpanded,
+                            onDismissRequest = { langExpanded = false }
+                        ) {
+                            AppLanguage.entries.forEach { lang ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (lang == selectedLanguage) "✓ ${lang.displayName}" else lang.displayName,
+                                            fontWeight = if (lang == selectedLanguage) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        langExpanded = false
+                                        onSelectLanguage(lang)
+                                    },
+                                    modifier = Modifier.testTag("topbar_lang_${lang.code}")
+                                )
+                            }
+                        }
                     }
 
                     if (authSession != null && authSession.role != UserRole.PUBLIC_VIEWER) {
                         IconButton(
                             onClick = onOpenNotifications,
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(40.dp)
                                 .testTag("notifications_button")
                         ) {
                             BadgedBox(
@@ -213,7 +259,7 @@ fun TopControlBar(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Notifications,
-                                    contentDescription = "Notifications",
+                                    contentDescription = stringResource(R.string.top_notifications),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -224,12 +270,12 @@ fun TopControlBar(
                         IconButton(
                             onClick = onOpenServerSettings,
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(40.dp)
                                 .testTag("server_settings_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Dns,
-                                contentDescription = "Server Configuration",
+                                contentDescription = stringResource(R.string.top_server_config),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -238,12 +284,12 @@ fun TopControlBar(
                     IconButton(
                         onClick = onOpenProfile,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .testTag("profile_button")
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.AccountCircle,
-                            contentDescription = "Profile & Account",
+                            contentDescription = stringResource(R.string.top_profile),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -268,9 +314,10 @@ fun TopControlBar(
                             modifier = Modifier.testTag("mode_${mode.name.lowercase()}")
                         ) {
                             Text(
-                                text = mode.label,
+                                text = stringResource(mode.labelRes()),
                                 style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -279,3 +326,4 @@ fun TopControlBar(
         }
     }
 }
+

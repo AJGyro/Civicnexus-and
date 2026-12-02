@@ -77,7 +77,11 @@ data class Issue(
     val priorityApprovalStatus: String = "AI_SUGGESTED", // AI_SUGGESTED / APPROVED / MODIFIED / REJECTED
     val citizenFeedback: String? = null,
     val citizenRating: Int? = null,
-    val syncStatus: String = "SYNCED" // SYNCED / QUEUED_OFFLINE
+    val syncStatus: String = "SYNCED", // SYNCED / QUEUED_OFFLINE
+    val originalLanguage: String = "en",
+    val translatedTitleEn: String? = null,
+    val translatedDescriptionEn: String? = null,
+    val villageName: String? = null
 )
 
 @Entity(tableName = "issue_evidence")
@@ -333,5 +337,8 @@ data class AppNotificationRecord(
     val message: String,
     val relatedIssueId: String? = null,
     val isRead: Boolean = false,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val titleKey: String? = null,
+    val messageKey: String? = null,
+    val messageArgsCsv: String = ""
 )

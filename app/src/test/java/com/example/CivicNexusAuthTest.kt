@@ -31,6 +31,7 @@ class CivicNexusAuthTest {
     private lateinit var context: Context
     private lateinit var database: CivicNexusDatabase
     private lateinit var settings: SettingsDataStore
+    private lateinit var interceptor: DynamicBaseUrlInterceptor
     private lateinit var repository: CivicNexusRepository
 
     @Before
@@ -40,11 +41,12 @@ class CivicNexusAuthTest {
             .allowMainThreadQueries()
             .build()
         settings = SettingsDataStore(context)
+        interceptor = DynamicBaseUrlInterceptor(SettingsDataStore.DEFAULT_SERVER_URL)
         repository = CivicNexusRepository(
             dao = database.dao(),
             settings = settings,
             api = offlineApi(),
-            baseUrlInterceptor = DynamicBaseUrlInterceptor(SettingsDataStore.DEFAULT_SERVER_URL),
+            baseUrlInterceptor = interceptor,
             appContext = context
         )
         repository.initialize()
@@ -319,5 +321,181 @@ class CivicNexusAuthTest {
         // Logout clears persisted session completely
         repository.logout(superSession)
         assertNull(repository.persistedSessionFlow.first())
+    }
+
+    @Test
+    fun `otp validation rejects bypass enforces attempt limit and supports resend`() = runBlocking {
+        val reg = repository.registerCitizen(
+            CitizenRegistrationRequest(
+                fullName = "Meena Sundaram",
+                email = "meena@example.org",
+                phone = "9876543211",
+                password = "Password!1",
+                confirmPassword = "Password!1",
+                panchayatId = "moulivakkam",
+                consentAccepted = true
+            )
+        ) as AuthResult.OtpRequired
+
+        // Static demo code bypass "123456" must fail unless it happens to equal generated OTP
+        val wrongCode = if (reg.simulatedPrototypeOtp == "123456") "000000" else "123456"
+        repeat(4) {
+            val attempt = repository.verifySimulatedOtp(reg.userId, wrongCode)
+            assertTrue(attempt is AuthResult.Failure)
+        }
+        // 5th wrong attempt locks out the active OTP
+        val fifthAttempt = repository.verifySimulatedOtp(reg.userId, wrongCode)
+        assertTrue(fifthAttempt is AuthResult.Failure)
+        assertTrue((fifthAttempt as AuthResult.Failure).message.contains("Maximum OTP", ignoreCase = true))
+
+        // Even the old OTP is cleared after lockout
+        val afterLockout = repository.verifySimulatedOtp(reg.userId, reg.simulatedPrototypeOtp)
+        assertTrue(afterLockout is AuthResult.Failure)
+
+        // Resend generates a fresh working OTP
+        val resent = repository.resendSimulatedOtp(reg.userId)
+        assertTrue(resent is AuthResult.OtpRequired)
+        val resentOtp = (resent as AuthResult.OtpRequired).simulatedPrototypeOtp
+        val verified = repository.verifySimulatedOtp(reg.userId, resentOtp)
+        assertTrue(verified is AuthResult.Success)
+        val session = (verified as AuthResult.Success).session
+        assertEquals(VerificationStatus.VERIFIED, session.verificationStatus)
+        assertEquals(AccountStatus.ACTIVE, session.accountStatus)
+    }
+
+    @Test
+    fun `password reset requires active reset otp and updates login credentials`() = runBlocking {
+        val reg = repository.registerCitizen(
+            CitizenRegistrationRequest(
+                fullName = "Arun Prakash",
+                email = "arun@example.org",
+                phone = "9876543212",
+                password = "OldPassword1",
+                confirmPassword = "OldPassword1",
+                panchayatId = "moulivakkam",
+                consentAccepted = true
+            )
+        ) as AuthResult.OtpRequired
+        repository.verifySimulatedOtp(reg.userId, reg.simulatedPrototypeOtp)
+        repository.logout(repository.persistedSessionFlow.first())
+
+        // Attempting reset without requesting reset OTP must fail (no hardcoded bypass)
+        val resetWithoutRequest = repository.resetPasswordWithOtp("arun@example.org", "123456", "NewPassword2")
+        assertTrue(resetWithoutRequest is AuthResult.Failure)
+
+        val resetOtpReq = repository.requestPasswordResetOtp("arun@example.org")
+        assertTrue(resetOtpReq is AuthResult.OtpRequired)
+        val resetCode = (resetOtpReq as AuthResult.OtpRequired).simulatedPrototypeOtp
+
+        val wrongReset = repository.resetPasswordWithOtp("arun@example.org", "000000", "NewPassword2")
+        assertTrue(wrongReset is AuthResult.Failure)
+
+        val successReset = repository.resetPasswordWithOtp("arun@example.org", resetCode, "NewPassword2")
+        assertTrue(successReset is AuthResult.Success)
+
+        repository.logout((successReset as AuthResult.Success).session)
+        assertTrue(repository.login("arun@example.org", "OldPassword1") is AuthResult.Failure)
+        assertTrue(repository.login("arun@example.org", "NewPassword2") is AuthResult.Success)
+    }
+
+    @Test
+    fun `ngo csr partner sees only assigned support cases and approved initiatives in own panchayat`() = runBlocking {
+        val ngoSession = (repository.loginWithDemoRole(UserRole.NGO_CSR, "moulivakkam") as AuthResult.Success).session
+        assertEquals("res-04", ngoSession.linkedResolverId)
+
+        val mvkIssues = repository.issuesForPanchayat("moulivakkam").first()
+        val slmIssues = repository.issuesForPanchayat("salamangalam").first()
+        val visibleIssues = repository.filterIssuesForSession(mvkIssues + slmIssues, ngoSession)
+
+        assertTrue(visibleIssues.isNotEmpty())
+        assertTrue(visibleIssues.all { it.panchayatId == "moulivakkam" && it.assignedResolverId == "res-04" })
+        assertTrue(visibleIssues.all { it.reporterContactOptional == null && it.citizenId == null })
+
+        // Initiatives: approved Moulivakkam opportunities visible, APPROVAL_PENDING & other Panchayat hidden
+        val mvkInitiatives = repository.communityInitiatives("moulivakkam").first()
+        val slmInitiatives = repository.communityInitiatives("salamangalam").first()
+        val visibleInitiatives = repository.filterInitiativesForSession(mvkInitiatives + slmInitiatives, ngoSession)
+        assertTrue(visibleInitiatives.any { it.id == "ci-1" })
+        assertFalse(visibleInitiatives.any { it.id == "ci-3" }) // APPROVAL_PENDING
+        assertFalse(visibleInitiatives.any { it.panchayatId == "salamangalam" })
+
+        // Unlinked NGO without assigned resolverId sees zero complaints
+        val unlinkedNgo = ngoSession.copy(userId = "unlinked_ngo", linkedResolverId = null)
+        assertTrue(repository.filterIssuesForSession(mvkIssues, unlinkedNgo).isEmpty())
+    }
+
+    @Test
+    fun `startup session revalidation clears deactivated users and refreshes verified permissions`() = runBlocking {
+        val pendingReg = repository.registerPartnerOrOfficial(
+            PartnerRegistrationRequest(
+                fullName = "Suresh Babu",
+                email = "suresh.off@example.org",
+                phone = "9876543213",
+                password = "Password123",
+                confirmPassword = "Password123",
+                role = UserRole.PANCHAYAT_OFFICIAL,
+                panchayatId = "moulivakkam",
+                organizationName = "Moulivakkam Office",
+                registrationNumber = "TN-OFF-202",
+                serviceCategories = "Drainage, Water",
+                consentAccepted = true
+            )
+        ) as AuthResult.Success
+        assertEquals(VerificationStatus.PENDING, pendingReg.session.verificationStatus)
+        assertFalse(Permission.ASSIGN_RESOLVER in pendingReg.session.permissions)
+
+        // Admin approves account directly in database
+        database.dao().updateUserVerificationAndStatus(
+            userId = pendingReg.session.userId,
+            verificationStatus = VerificationStatus.VERIFIED.name,
+            accountStatus = AccountStatus.ACTIVE.name
+        )
+        repository.revalidatePersistedSession()
+        val refreshed = repository.persistedSessionFlow.first()
+        assertNotNull(refreshed)
+        assertEquals(VerificationStatus.VERIFIED, refreshed!!.verificationStatus)
+        assertTrue(Permission.ASSIGN_RESOLVER in refreshed.permissions)
+
+        // Deactivated user must have persisted session cleared on startup revalidation
+        database.dao().updateUserVerificationAndStatus(
+            userId = pendingReg.session.userId,
+            verificationStatus = VerificationStatus.VERIFIED.name,
+            accountStatus = AccountStatus.DEACTIVATED.name
+        )
+        repository.revalidatePersistedSession()
+        assertNull(repository.persistedSessionFlow.first())
+    }
+
+    @Test
+    fun `http interceptor attaches governance context headers on login and clears on logout`() = runBlocking {
+        val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor(interceptor)
+            .addInterceptor { chain ->
+                val req = chain.request()
+                okhttp3.Response.Builder()
+                    .request(req)
+                    .protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(okhttp3.ResponseBody.create(null, "{}"))
+                    .build()
+            }
+            .build()
+
+        val adminSession = (repository.loginWithDemoRole(UserRole.PANCHAYAT_ADMIN, "salamangalam") as AuthResult.Success).session
+        val authedResponse = client.newCall(
+            okhttp3.Request.Builder().url("http://10.0.2.2:8000/health").build()
+        ).execute()
+        assertEquals("salamangalam", authedResponse.request.header("X-Panchayat-Id"))
+        assertEquals(UserRole.PANCHAYAT_ADMIN.name, authedResponse.request.header("X-User-Role"))
+        assertEquals(adminSession.userId, authedResponse.request.header("X-User-Id"))
+
+        repository.logout(adminSession)
+        val loggedOutResponse = client.newCall(
+            okhttp3.Request.Builder().url("http://10.0.2.2:8000/health").build()
+        ).execute()
+        assertNull(loggedOutResponse.request.header("X-Panchayat-Id"))
+        assertNull(loggedOutResponse.request.header("X-User-Role"))
+        assertNull(loggedOutResponse.request.header("X-User-Id"))
     }
 }

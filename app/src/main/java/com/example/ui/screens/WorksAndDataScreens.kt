@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.DataProvenance
-import com.example.domain.engine.DecisionLabSimulator
+import com.example.domain.util.LocaleFormatter
 import com.example.ui.components.ProvenanceBadge
 import com.example.ui.components.RiskBadge
 import com.example.ui.components.SectionHeader
@@ -34,6 +34,8 @@ fun GovernmentWorksScreen(
     uiState: CivicNexusUiState,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val lang = uiState.language
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -43,8 +45,8 @@ fun GovernmentWorksScreen(
     ) {
         item {
             SectionHeader(
-                title = "Government Works (${uiState.activePanchayat?.name ?: ""})",
-                subtitle = "Tender or Approved status does NOT imply work was completed",
+                title = stringResource(R.string.works_title, uiState.activePanchayat?.name ?: ""),
+                subtitle = stringResource(R.string.works_sub),
                 provenance = DataProvenance.OFFICIAL_PUBLIC
             )
         }
@@ -59,21 +61,21 @@ fun GovernmentWorksScreen(
                         RiskBadge(work.status)
                     }
                     ProvenanceBadge(workProv)
-                    Text("${work.category} • ${work.locationLabel} • FY ${work.financialYear}", style = MaterialTheme.typography.bodySmall)
+                    Text("${LocaleFormatter.localizedIssueCategory(context, work.category)} • ${work.locationLabel} • FY ${work.financialYear}", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "Est./Tender Value: ₹${DecisionLabSimulator.formatInr(work.estimatedValueInr.toInt())}",
+                        LocaleFormatter.formatCurrencyInr(work.estimatedValueInr.toInt(), lang),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = CivicBluePrimary
                     )
-                    Text("Source: ${work.sourceName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(work.sourceName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "URL: ${work.sourceUrl}",
+                        work.sourceUrl,
                         style = MaterialTheme.typography.labelSmall,
                         color = CivicBluePrimary
                     )
                     Text(
-                        "Source Date: ${work.sourceDate} • Collected: ${work.collectionDate}",
+                        "${work.sourceDate} • ${work.collectionDate}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -97,8 +99,8 @@ fun DataSourcesScreen(
     ) {
         item {
             SectionHeader(
-                title = "DATA TRANSPARENCY",
-                subtitle = "Strict separation of Official Public Baselines vs Synthetic Prototype Records"
+                title = stringResource(R.string.data_transparency_title),
+                subtitle = stringResource(R.string.data_transparency_sub)
             )
         }
 
@@ -107,11 +109,11 @@ fun DataSourcesScreen(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = SyntheticDataBadgeFg)
-                        Text("Source Honesty & Anti-Scraping Guarantee", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = SyntheticDataBadgeFg)
+                        Text(stringResource(R.string.data_anti_scrape_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = SyntheticDataBadgeFg)
                     }
                     Text(stringResource(R.string.data_honesty_statement), style = MaterialTheme.typography.bodySmall, color = SyntheticDataBadgeFg)
                     Text(
-                        "CIVICNEXUS does NOT scrape, reverse-engineer, or claim live access to private/internal Meri Panchayat APIs.",
+                        stringResource(R.string.data_anti_scrape_body),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = SyntheticDataBadgeFg
@@ -131,9 +133,9 @@ fun DataSourcesScreen(
                     }
                     Text(source.classification, style = MaterialTheme.typography.labelMedium, color = CivicBluePrimary)
                     Text(source.description, style = MaterialTheme.typography.bodySmall)
-                    Text("Source URL: ${source.sourceUrl}", style = MaterialTheme.typography.labelSmall, color = CivicBluePrimary)
+                    Text(source.sourceUrl, style = MaterialTheme.typography.labelSmall, color = CivicBluePrimary)
                     Text(
-                        "Source Date: ${source.referenceDate} • Collected: ${source.collectionDate}",
+                        "${source.referenceDate} • ${source.collectionDate}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -159,8 +161,8 @@ fun EmergencyContactsScreen(
     ) {
         item {
             SectionHeader(
-                title = "Emergency & Official Contacts",
-                subtitle = "Emergency issues bypass normal resolver queues",
+                title = stringResource(R.string.emerg_title),
+                subtitle = stringResource(R.string.emerg_sub),
                 provenance = DataProvenance.OFFICIAL_PUBLIC
             )
         }
@@ -185,7 +187,7 @@ fun EmergencyContactsScreen(
                         },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Default.Call, contentDescription = "Dial ${contact.phoneNumber}", modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Call, contentDescription = contact.phoneNumber, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(contact.phoneNumber)
                     }
@@ -200,6 +202,7 @@ fun CommunityBountyScreen(
     uiState: CivicNexusUiState,
     modifier: Modifier = Modifier
 ) {
+    val lang = uiState.language
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(14.dp),
@@ -207,8 +210,8 @@ fun CommunityBountyScreen(
     ) {
         item {
             SectionHeader(
-                title = "Community Initiatives (Secondary)",
-                subtitle = "Optional support board separate from statutory Panchayat funds & primary DecisionLab governance",
+                title = stringResource(R.string.comm_title),
+                subtitle = stringResource(R.string.comm_sub),
                 provenance = DataProvenance.SYNTHETIC_PROTOTYPE
             )
         }
@@ -221,7 +224,7 @@ fun CommunityBountyScreen(
                     }
                     Text(item.needSummary, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "Support: ${item.supportPartnerType} • Need: ₹${DecisionLabSimulator.formatInr(item.estimatedNeedInr)} • Verified Ledger Points: ${item.verifiedRewardPoints}",
+                        "${item.supportPartnerType} • ${LocaleFormatter.formatCurrencyInr(item.estimatedNeedInr, lang)} • ${item.verifiedRewardPoints} pts",
                         style = MaterialTheme.typography.labelSmall,
                         color = CivicEmeraldSecondary
                     )

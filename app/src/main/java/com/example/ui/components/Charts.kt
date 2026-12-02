@@ -16,10 +16,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.model.AppLanguage
 import com.example.data.model.DecisionResult
 import com.example.data.model.PriorityScoreRecord
+import com.example.domain.util.LocaleFormatter
 import com.example.ui.theme.*
 
 @Composable
@@ -27,10 +32,12 @@ fun ImpactPerRupeeChart(
     results: List<DecisionResult>,
     bestShortTermId: String,
     bestLongTermId: String,
+    language: AppLanguage = AppLanguage.ENGLISH,
     modifier: Modifier = Modifier
 ) {
     val actionResults = results.filter { !it.isNoAction }
     if (actionResults.isEmpty()) return
+    val context = LocalContext.current
     val maxRatio = (actionResults.maxOfOrNull { it.impactPerThousandRupees } ?: 1.0).coerceAtLeast(1.0)
 
     Column(
@@ -54,13 +61,16 @@ fun ImpactPerRupeeChart(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = item.interventionName,
+                        text = LocaleFormatter.localizedInterventionName(context, item.interventionId, item.interventionName),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "${item.impactPerThousandRupees} pts / ₹1,000",
+                        text = stringResource(
+                            R.string.dl_pts_per_thousand,
+                            LocaleFormatter.formatDecimal(item.impactPerThousandRupees, 2, language)
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = barColor
@@ -92,7 +102,7 @@ fun ImpactPerRupeeChart(
                     if (isShortBest) {
                         Surface(color = RiskLowBg, shape = MaterialTheme.shapes.extraSmall) {
                             Text(
-                                "Short-Term Value",
+                                text = stringResource(R.string.chart_short_term),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = RiskLowColor,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -102,7 +112,7 @@ fun ImpactPerRupeeChart(
                     if (isLongBest) {
                         Surface(color = CivicBlueContainer, shape = MaterialTheme.shapes.extraSmall) {
                             Text(
-                                "Long-Term Impact",
+                                text = stringResource(R.string.chart_long_term),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = CivicBluePrimary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -122,7 +132,7 @@ fun RiskAndRainfallTrendChart(
     modifier: Modifier = Modifier
 ) {
     if (riskSeries.isEmpty()) return
-    val months = listOf("M-5", "M-4", "M-3", "M-2", "M-1", "Next 30d")
+    val months = listOf("M-5", "M-4", "M-3", "M-2", "M-1", stringResource(R.string.chart_next_30d))
     val primaryLine = MaterialTheme.colorScheme.error
     val rainBarColor = CivicBluePrimary.copy(alpha = 0.25f)
 
@@ -190,13 +200,13 @@ fun PriorityBreakdownBars(
     modifier: Modifier = Modifier
 ) {
     val rows = listOf(
-        "Severity (25%)" to record.severityPct,
-        "People Affected (20%)" to record.peopleAffectedPct,
-        "Vulnerability (15%)" to record.vulnerabilityPct,
-        "Safety Risk (15%)" to record.safetyRiskPct,
-        "Recurrence (10%)" to record.recurrencePct,
-        "Pending Duration (10%)" to record.pendingDurationPct,
-        "Report Frequency (5%)" to record.frequencyPct
+        stringResource(R.string.priority_factor_severity) to record.severityPct,
+        stringResource(R.string.priority_factor_people) to record.peopleAffectedPct,
+        stringResource(R.string.priority_factor_vulnerability) to record.vulnerabilityPct,
+        stringResource(R.string.priority_factor_safety) to record.safetyRiskPct,
+        stringResource(R.string.priority_factor_recurrence) to record.recurrencePct,
+        stringResource(R.string.priority_factor_pending) to record.pendingDurationPct,
+        stringResource(R.string.priority_factor_frequency) to record.frequencyPct
     )
     Column(
         modifier = modifier.fillMaxWidth(),

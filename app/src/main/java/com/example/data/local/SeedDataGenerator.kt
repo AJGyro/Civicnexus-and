@@ -584,6 +584,26 @@ object SeedDataGenerator {
                 estimatedNeedInr = 32_000,
                 status = BountyStatus.APPROVAL_PENDING.label,
                 verifiedRewardPoints = 40
+            ),
+            CommunityInitiative(
+                id = "ci-3",
+                panchayatId = "moulivakkam",
+                title = "Anganwadi Drinking Water Filter Draft Proposal",
+                needSummary = "Internal draft awaiting Gram Panchayat administrative approval before NGO partner release.",
+                supportPartnerType = "NGO / CSR Partner",
+                estimatedNeedInr = 18_000,
+                status = BountyStatus.APPROVAL_PENDING.label,
+                verifiedRewardPoints = 30
+            ),
+            CommunityInitiative(
+                id = "ci-4",
+                panchayatId = "salamangalam",
+                title = "Feeder Channel Desilting Community Support",
+                needSummary = "Approved supplementary silt clearance drive along Ward 2 lake bund.",
+                supportPartnerType = "CSR / Community Collective",
+                estimatedNeedInr = 28_000,
+                status = BountyStatus.PARTNER_REQUIRED.label,
+                verifiedRewardPoints = 45
             )
         )
 
@@ -796,7 +816,9 @@ object SeedDataGenerator {
                 message = "Preventive culvert cleaning scheduled across Ward 3 & Ward 5 ahead of Northeast Monsoon.",
                 relatedIssueId = "issue-001",
                 isRead = false,
-                createdAtMillis = now - dayMs
+                createdAtMillis = now - dayMs,
+                titleKey = "notif_seed_mvk1_title",
+                messageKey = "notif_seed_mvk1_msg"
             ),
             AppNotificationRecord(
                 id = "notif-mvk-02",
@@ -806,7 +828,9 @@ object SeedDataGenerator {
                 message = "Your Ward 3 Stormwater Drainage report was AI-scored (82/100) and reviewed by Panchayat Administration.",
                 relatedIssueId = "issue-001",
                 isRead = false,
-                createdAtMillis = now - (12 * 3600_000L)
+                createdAtMillis = now - (12 * 3600_000L),
+                titleKey = "notif_seed_mvk2_title",
+                messageKey = "notif_seed_mvk2_msg"
             ),
             AppNotificationRecord(
                 id = "notif-slm-01",
@@ -816,7 +840,9 @@ object SeedDataGenerator {
                 message = "Action plan approved under FY 2025-26 baseline works for Ward 2.",
                 relatedIssueId = null,
                 isRead = false,
-                createdAtMillis = now - dayMs
+                createdAtMillis = now - dayMs,
+                titleKey = "notif_seed_slm1_title",
+                messageKey = "notif_seed_slm1_msg"
             )
         )
 

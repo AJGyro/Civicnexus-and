@@ -47,6 +47,8 @@ interface AuthProvider {
     suspend fun registerCitizen(request: CitizenRegistrationRequest): AuthResult
     suspend fun registerPartnerOrOfficial(request: PartnerRegistrationRequest): AuthResult
     suspend fun verifySimulatedOtp(userId: String, otpCode: String): AuthResult
+    suspend fun resendSimulatedOtp(userId: String): AuthResult
+    suspend fun requestPasswordResetOtp(identifier: String): AuthResult
     suspend fun resetPasswordWithOtp(identifier: String, otpCode: String, newPassword: String): AuthResult
     suspend fun loginWithDemoRole(role: UserRole, panchayatId: String): AuthResult
     suspend fun continueAsPublicViewer(panchayatId: String): AuthResult
@@ -56,7 +58,19 @@ class LocalPrototypeAuthProvider(
     private val dao: CivicNexusDao
 ) : AuthProvider {
 
-    private val pendingOtps = mutableMapOf<String, String>()
+    private data class PendingOtpEntry(
+        val code: String,
+        val expiresAtMillis: Long,
+        val attemptsLeft: Int = MAX_OTP_ATTEMPTS
+    )
+
+    private val pendingOtps = mutableMapOf<String, PendingOtpEntry>()
+    private val pendingResetOtps = mutableMapOf<String, PendingOtpEntry>()
+
+    companion object {
+        private const val OTP_TTL_MS = 10L * 60L * 1000L
+        private const val MAX_OTP_ATTEMPTS = 5
+    }
 
     override suspend fun login(identifier: String, password: String): AuthResult {
         val cleanId = identifier.trim()
@@ -134,7 +148,7 @@ class LocalPrototypeAuthProvider(
         dao.insertUserProfile(newUser)
 
         val otp = generateSimulatedOtp(userId)
-        pendingOtps[userId] = otp
+        pendingOtps[userId] = PendingOtpEntry(code = otp, expiresAtMillis = now + OTP_TTL_MS)
         return AuthResult.OtpRequired(
             userId = userId,
             destinationHint = cleanEmail,
@@ -197,12 +211,24 @@ class LocalPrototypeAuthProvider(
     }
 
     override suspend fun verifySimulatedOtp(userId: String, otpCode: String): AuthResult {
-        val expected = pendingOtps[userId] ?: "123456"
-        if (otpCode.trim() != expected) {
-            return AuthResult.Failure("Invalid OTP code. Please check the simulated prototype code and retry.")
+        val entry = pendingOtps[userId]
+            ?: return AuthResult.Failure("No active OTP request found. Please resend OTP.")
+        val now = System.currentTimeMillis()
+        if (now > entry.expiresAtMillis) {
+            pendingOtps.remove(userId)
+            return AuthResult.Failure("OTP expired. Please resend a new simulated OTP.")
+        }
+        val cleanOtp = otpCode.trim()
+        if (cleanOtp.isEmpty() || cleanOtp != entry.code) {
+            val remaining = entry.attemptsLeft - 1
+            if (remaining <= 0) {
+                pendingOtps.remove(userId)
+                return AuthResult.Failure("Maximum OTP attempts exceeded. Please resend a new OTP.")
+            }
+            pendingOtps[userId] = entry.copy(attemptsLeft = remaining)
+            return AuthResult.Failure("Invalid OTP code. $remaining attempts remaining.")
         }
         val user = dao.getUserById(userId) ?: return AuthResult.Failure("Account not found")
-        val now = System.currentTimeMillis()
         val updated = user.copy(
             verificationStatus = VerificationStatus.VERIFIED.name,
             accountStatus = AccountStatus.ACTIVE.name,
@@ -218,6 +244,35 @@ class LocalPrototypeAuthProvider(
         )
     }
 
+    override suspend fun resendSimulatedOtp(userId: String): AuthResult {
+        val user = dao.getUserById(userId)
+            ?: return AuthResult.Failure("Account not found for OTP resend.")
+        val now = System.currentTimeMillis()
+        val otp = generateSimulatedOtp(userId + (now % 1000).toString())
+        pendingOtps[userId] = PendingOtpEntry(code = otp, expiresAtMillis = now + OTP_TTL_MS)
+        return AuthResult.OtpRequired(
+            userId = userId,
+            destinationHint = user.email.ifBlank { user.phone },
+            simulatedPrototypeOtp = otp
+        )
+    }
+
+    override suspend fun requestPasswordResetOtp(identifier: String): AuthResult {
+        val user = dao.findUserByEmailOrPhone(identifier.trim())
+            ?: return AuthResult.Failure("No matching account found")
+        if (user.accountStatus == AccountStatus.DEACTIVATED.name) {
+            return AuthResult.Failure("Account is inactive")
+        }
+        val now = System.currentTimeMillis()
+        val otp = generateSimulatedOtp("${user.id}_${now % 997}")
+        pendingResetOtps[user.id] = PendingOtpEntry(code = otp, expiresAtMillis = now + OTP_TTL_MS)
+        return AuthResult.OtpRequired(
+            userId = user.id,
+            destinationHint = user.email.ifBlank { user.phone },
+            simulatedPrototypeOtp = otp
+        )
+    }
+
     override suspend fun resetPasswordWithOtp(
         identifier: String,
         otpCode: String,
@@ -225,18 +280,32 @@ class LocalPrototypeAuthProvider(
     ): AuthResult {
         val user = dao.findUserByEmailOrPhone(identifier.trim())
             ?: return AuthResult.Failure("No matching account found")
-        if (otpCode.trim() != "123456" && pendingOtps[user.id] != otpCode.trim()) {
-            return AuthResult.Failure("Invalid simulated OTP code (use 123456 for prototype reset)")
+        val entry = pendingResetOtps[user.id]
+            ?: return AuthResult.Failure("Please request a simulated reset OTP first.")
+        val now = System.currentTimeMillis()
+        if (now > entry.expiresAtMillis) {
+            pendingResetOtps.remove(user.id)
+            return AuthResult.Failure("Reset OTP expired. Please request a new OTP.")
+        }
+        val cleanOtp = otpCode.trim()
+        if (cleanOtp.isEmpty() || cleanOtp != entry.code) {
+            val remaining = entry.attemptsLeft - 1
+            if (remaining <= 0) {
+                pendingResetOtps.remove(user.id)
+                return AuthResult.Failure("Too many incorrect OTP attempts. Request a new reset OTP.")
+            }
+            pendingResetOtps[user.id] = entry.copy(attemptsLeft = remaining)
+            return AuthResult.Failure("Invalid simulated OTP code. $remaining attempts remaining.")
         }
         if (newPassword.length < 6) {
             return AuthResult.Failure("New password must be at least 6 characters")
         }
-        val now = System.currentTimeMillis()
         val updated = user.copy(
             passwordHash = PasswordHasher.hashPassword(newPassword),
             lastLoginAtMillis = now
         )
         dao.insertUserProfile(updated)
+        pendingResetOtps.remove(user.id)
         val panchayat = dao.getPanchayatById(updated.panchayatId)
         return AuthResult.Success(
             session = updated.toAuthSession(panchayat?.name ?: updated.panchayatName, now),
@@ -285,8 +354,8 @@ class LocalPrototypeAuthProvider(
         )
     }
 
-    private fun generateSimulatedOtp(userId: String): String {
-        val tail = userId.filter { it.isDigit() }.takeLast(4).padStart(4, '2')
+    private fun generateSimulatedOtp(seed: String): String {
+        val tail = seed.filter { it.isDigit() }.takeLast(4).padStart(4, '2')
         return "48$tail"
     }
 }

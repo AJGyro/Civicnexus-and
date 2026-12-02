@@ -12,15 +12,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.AppLanguage
 import com.example.data.model.DataProvenance
 import com.example.data.model.DecisionResult
 import com.example.data.model.InterventionType
-import com.example.domain.engine.DecisionLabSimulator
+import com.example.domain.util.LocaleFormatter
+import com.example.domain.util.LocaleFormatter.titleRes
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.CivicNexusUiState
@@ -37,6 +40,8 @@ fun DecisionLabScreen(
     onSaveSimulation: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val lang = uiState.language
     val dl = uiState.decisionLab
     val bundle = dl.simulationBundle
     val problems = uiState.issues.take(15)
@@ -66,7 +71,7 @@ fun DecisionLabScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "CIVICNEXUS DECISIONLAB",
+                            text = stringResource(R.string.decisionlab_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary
@@ -98,7 +103,7 @@ fun DecisionLabScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SectionHeader(
-                        title = "Step 1 • Select Village Problem",
+                        title = stringResource(R.string.dl_step1_title),
                         provenance = DataProvenance.SYNTHETIC_PROTOTYPE
                     )
                     Box {
@@ -110,12 +115,13 @@ fun DecisionLabScreen(
                                 .testTag("decisionlab_problem_selector")
                         ) {
                             Text(
-                                text = selectedProblem?.let { "${it.category} – Ward ${it.wardNumber} (${it.title.take(28)}...)" }
-                                    ?: "Select Problem",
+                                text = selectedProblem?.let {
+                                    "${LocaleFormatter.localizedIssueCategory(context, it.category)} – ${stringResource(R.string.prob_ward_n, it.wardNumber)} (${it.title.take(28)}...)"
+                                } ?: stringResource(R.string.dl_select_problem),
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1
                             )
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose problem")
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.dl_select_problem))
                         }
                         DropdownMenu(
                             expanded = problemDropdownExpanded,
@@ -124,7 +130,7 @@ fun DecisionLabScreen(
                             problems.forEach { issue ->
                                 DropdownMenuItem(
                                     text = {
-                                        Text("${issue.category} – Ward ${issue.wardNumber} (Risk ${issue.priorityScore}/100)")
+                                        Text("${LocaleFormatter.localizedIssueCategory(context, issue.category)} – ${stringResource(R.string.prob_ward_n, issue.wardNumber)} (${issue.priorityScore}/100)")
                                     },
                                     onClick = {
                                         problemDropdownExpanded = false
@@ -140,9 +146,21 @@ fun DecisionLabScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            ProblemMetricChip("Current Risk", "${selectedProblem.priorityScore}/100", Modifier.weight(1f))
-                            ProblemMetricChip("Recurring", "${selectedProblem.recurrenceCount} reports", Modifier.weight(1f))
-                            ProblemMetricChip("Affected", "${selectedProblem.peopleAffected} ppl", Modifier.weight(1f))
+                            ProblemMetricChip(
+                                stringResource(R.string.dl_current_risk),
+                                "${selectedProblem.priorityScore}/100",
+                                Modifier.weight(1f)
+                            )
+                            ProblemMetricChip(
+                                stringResource(R.string.dl_recurring),
+                                stringResource(R.string.dl_reports_count, selectedProblem.recurrenceCount),
+                                Modifier.weight(1f)
+                            )
+                            ProblemMetricChip(
+                                stringResource(R.string.dl_affected),
+                                stringResource(R.string.dl_people_count, selectedProblem.peopleAffected),
+                                Modifier.weight(1f)
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ProvenanceBadge(DataProvenance.SYNTHETIC_PROTOTYPE)
@@ -164,7 +182,7 @@ fun DecisionLabScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Step 2 • Available Panchayat Resources",
+                        stringResource(R.string.dl_step2_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -173,9 +191,9 @@ fun DecisionLabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Available Budget", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.dl_available_budget), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "₹${DecisionLabSimulator.formatInr(dl.budgetInr)}",
+                            LocaleFormatter.formatCurrencyInr(dl.budgetInr, lang),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = CivicBluePrimary
@@ -206,8 +224,8 @@ fun DecisionLabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Implementation Window: ${dl.implementationDays} days", style = MaterialTheme.typography.bodySmall)
-                        Text("Workforce: ${dl.workforce} workers", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dl_impl_window, dl.implementationDays), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dl_workforce, dl.workforce), style = MaterialTheme.typography.bodySmall)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -241,12 +259,12 @@ fun DecisionLabScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Step 3 • Select Candidate Interventions",
+                        stringResource(R.string.dl_step3_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "\"No Action\" baseline is always simulated automatically for comparison.",
+                        stringResource(R.string.dl_no_action_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -263,9 +281,13 @@ fun DecisionLabScreen(
                                 onCheckedChange = { onToggleIntervention(option) }
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(option.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(stringResource(option.titleRes()), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 Text(
-                                    "Est. Base Cost: ₹${DecisionLabSimulator.formatInr(option.baseCostInr)} • ~${option.baseDays}d",
+                                    stringResource(
+                                        R.string.dl_est_base_cost,
+                                        LocaleFormatter.formatCurrencyInr(option.baseCostInr, lang),
+                                        option.baseDays
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -315,7 +337,7 @@ fun DecisionLabScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "RECOMMENDED INTERVENTION",
+                                text = stringResource(R.string.dl_recommended_banner),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = CivicEmeraldOnContainer
@@ -323,13 +345,17 @@ fun DecisionLabScreen(
                             ProvenanceBadge(DataProvenance.SIMULATED_ESTIMATE)
                         }
                         Text(
-                            text = scenario.recommendedInterventionName,
+                            text = LocaleFormatter.localizedInterventionName(
+                                context,
+                                scenario.recommendedInterventionId,
+                                scenario.recommendedInterventionName
+                            ),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = CivicEmeraldOnContainer
                         )
                         Text(
-                            text = "Decision Score: ${scenario.recommendedScore} / 100",
+                            text = stringResource(R.string.dl_decision_score, scenario.recommendedScore),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = CivicEmeraldSecondary
@@ -340,12 +366,19 @@ fun DecisionLabScreen(
                             color = CivicEmeraldOnContainer
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Why selected:", style = MaterialTheme.typography.labelLarge, color = CivicEmeraldOnContainer)
-                            Text("✓ Highest long-term risk reduction", style = MaterialTheme.typography.bodySmall, color = CivicEmeraldOnContainer)
-                            Text("✓ Strong recurrence reduction", style = MaterialTheme.typography.bodySmall, color = CivicEmeraldOnContainer)
-                            Text("✓ High population benefit", style = MaterialTheme.typography.bodySmall, color = CivicEmeraldOnContainer)
+                            Text(stringResource(R.string.dl_why_selected), style = MaterialTheme.typography.labelLarge, color = CivicEmeraldOnContainer)
+                            Text(stringResource(R.string.dl_why_risk), style = MaterialTheme.typography.bodySmall, color = CivicEmeraldOnContainer)
+                            Text(stringResource(R.string.dl_why_recurrence), style = MaterialTheme.typography.bodySmall, color = CivicEmeraldOnContainer)
+                            Text(stringResource(R.string.dl_why_population), style = MaterialTheme.typography.bodySmall, color = CivicEmeraldOnContainer)
                             if (longTermWinner != null && longTermWinner.estimatedCostInr > dl.budgetInr) {
-                                Text("△ Higher estimated resource requirement (₹${DecisionLabSimulator.formatInr(longTermWinner.estimatedCostInr)})", style = MaterialTheme.typography.bodySmall, color = CivicAmberTertiary)
+                                Text(
+                                    stringResource(
+                                        R.string.dl_budget_note,
+                                        LocaleFormatter.formatCurrencyInr(longTermWinner.estimatedCostInr, lang)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = CivicAmberTertiary
+                                )
                             }
                         }
                     }
@@ -363,8 +396,8 @@ fun DecisionLabScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         SectionHeader(
-                            title = "Impact per ₹1,000 Analysis",
-                            subtitle = "Cheapest option is not automatically best long-term",
+                            title = stringResource(R.string.dl_impact_rupee_title),
+                            subtitle = stringResource(R.string.dl_impact_rupee_sub),
                             provenance = DataProvenance.SIMULATED_ESTIMATE
                         )
 
@@ -378,9 +411,22 @@ fun DecisionLabScreen(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
-                                    Text("Best Short-Term Value", style = MaterialTheme.typography.labelSmall, color = RiskLowColor, fontWeight = FontWeight.Bold)
-                                    Text(shortTermWinner?.interventionName ?: "-", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text("${shortTermWinner?.impactPerThousandRupees ?: 0.0} pts / ₹1,000", style = MaterialTheme.typography.labelMedium, color = RiskLowColor)
+                                    Text(stringResource(R.string.dl_best_short_term), style = MaterialTheme.typography.labelSmall, color = RiskLowColor, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        shortTermWinner?.let {
+                                            LocaleFormatter.localizedInterventionName(context, it.interventionId, it.interventionName)
+                                        } ?: "-",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        stringResource(
+                                            R.string.dl_pts_per_thousand,
+                                            LocaleFormatter.formatDecimal(shortTermWinner?.impactPerThousandRupees ?: 0.0, 2, lang)
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = RiskLowColor
+                                    )
                                 }
                             }
                             Surface(
@@ -389,9 +435,23 @@ fun DecisionLabScreen(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
-                                    Text("Best Long-Term Impact", style = MaterialTheme.typography.labelSmall, color = CivicBluePrimary, fontWeight = FontWeight.Bold)
-                                    Text(longTermWinner?.interventionName ?: "-", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text("Score ${longTermWinner?.decisionScore ?: 0}/100 • ${longTermWinner?.riskReductionPercent ?: 0}% drop", style = MaterialTheme.typography.labelMedium, color = CivicBluePrimary)
+                                    Text(stringResource(R.string.dl_best_long_term), style = MaterialTheme.typography.labelSmall, color = CivicBluePrimary, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        longTermWinner?.let {
+                                            LocaleFormatter.localizedInterventionName(context, it.interventionId, it.interventionName)
+                                        } ?: "-",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        stringResource(
+                                            R.string.dl_score_drop,
+                                            longTermWinner?.decisionScore ?: 0,
+                                            longTermWinner?.riskReductionPercent ?: 0
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = CivicBluePrimary
+                                    )
                                 }
                             }
                         }
@@ -399,7 +459,8 @@ fun DecisionLabScreen(
                         ImpactPerRupeeChart(
                             results = bundle.results,
                             bestShortTermId = scenario.bestShortTermId,
-                            bestLongTermId = scenario.bestLongTermId
+                            bestLongTermId = scenario.bestLongTermId,
+                            language = lang
                         )
                     }
                 }
@@ -408,8 +469,8 @@ fun DecisionLabScreen(
             // Side-by-Side Scenario Comparison Cards
             item {
                 SectionHeader(
-                    title = "Scenario Comparison Matrix",
-                    subtitle = "Horizontal scroll to compare all interventions + No Action",
+                    title = stringResource(R.string.dl_matrix_title),
+                    subtitle = stringResource(R.string.dl_matrix_sub),
                     provenance = DataProvenance.SIMULATED_ESTIMATE
                 )
                 Spacer(Modifier.height(8.dp))
@@ -419,7 +480,8 @@ fun DecisionLabScreen(
                     items(bundle.results) { item ->
                         ScenarioCompareCard(
                             result = item,
-                            isRecommended = item.interventionId == scenario.recommendedInterventionId
+                            isRecommended = item.interventionId == scenario.recommendedInterventionId,
+                            language = lang
                         )
                     }
                 }
@@ -444,10 +506,11 @@ fun DecisionLabScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "NO ACTION — What if nothing is done?",
+                                    text = stringResource(R.string.dl_no_action_header),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = RiskHighColor
+                                    color = RiskHighColor,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 ProvenanceBadge(DataProvenance.MODELLED_SCENARIO)
                             }
@@ -455,12 +518,12 @@ fun DecisionLabScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                ProblemMetricChip("Est. Risk", "${noAction.riskBefore} → ${noAction.riskAfter}", Modifier.weight(1f))
-                                ProblemMetricChip("Recurrence", "${noAction.recurrenceBefore} → ${noAction.recurrenceAfter}", Modifier.weight(1f))
-                                ProblemMetricChip("Potentially Affected", "${scenario.affectedPopulation} → ${(scenario.affectedPopulation * 1.26).toInt()}", Modifier.weight(1f))
+                                ProblemMetricChip(stringResource(R.string.dl_est_risk), "${noAction.riskBefore} → ${noAction.riskAfter}", Modifier.weight(1f))
+                                ProblemMetricChip(stringResource(R.string.dl_recurring), "${noAction.recurrenceBefore} → ${noAction.recurrenceAfter}", Modifier.weight(1f))
+                                ProblemMetricChip(stringResource(R.string.dl_potentially_affected), "${scenario.affectedPopulation} → ${(scenario.affectedPopulation * 1.26).toInt()}", Modifier.weight(1f))
                             }
                             Text(
-                                text = "Modelled scenario only (not a guaranteed prediction). Unresolved drainage bottlenecks tend to compound across adjacent streets during peak rain.",
+                                text = stringResource(R.string.dl_no_action_disclaimer),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = RiskHighColor
                             )
@@ -482,13 +545,13 @@ fun DecisionLabScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         SectionHeader(
-                            title = "Budget Sensitivity & Feasibility Analysis",
-                            subtitle = "How recommendations and financial feasibility change across Panchayat budget levels",
+                            title = stringResource(R.string.dl_sensitivity_title),
+                            subtitle = stringResource(R.string.dl_sensitivity_sub),
                             provenance = DataProvenance.SIMULATED_ESTIMATE
                         )
 
                         Text(
-                            "Financial Feasibility Thresholds (at current budget ₹${DecisionLabSimulator.formatInr(dl.budgetInr)})",
+                            stringResource(R.string.dl_feasibility_header, LocaleFormatter.formatCurrencyInr(dl.budgetInr, lang)),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = CivicBluePrimary
@@ -500,16 +563,23 @@ fun DecisionLabScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = threshold.interventionName,
+                                    text = LocaleFormatter.localizedInterventionName(context, threshold.interventionId, threshold.interventionName),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = if (threshold.isFeasibleAtSelectedBudget) {
-                                        "Feasible at ₹${DecisionLabSimulator.formatInr(threshold.requiredBudgetInr)}"
+                                        stringResource(
+                                            R.string.dl_feasible_at,
+                                            LocaleFormatter.formatCurrencyInr(threshold.requiredBudgetInr, lang)
+                                        )
                                     } else {
-                                        "Needs ₹${DecisionLabSimulator.formatInr(threshold.requiredBudgetInr)} (+₹${DecisionLabSimulator.formatInr(threshold.fundingGapInr)})"
+                                        stringResource(
+                                            R.string.dl_needs_budget,
+                                            LocaleFormatter.formatCurrencyInr(threshold.requiredBudgetInr, lang),
+                                            LocaleFormatter.formatCurrencyInr(threshold.fundingGapInr, lang)
+                                        )
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
@@ -521,7 +591,7 @@ fun DecisionLabScreen(
                         HorizontalDivider()
 
                         Text(
-                            "Sensitivity Across Budget Levels (Short-Term vs Long-Term)",
+                            stringResource(R.string.dl_sensitivity_levels),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = CivicBluePrimary
@@ -545,41 +615,42 @@ fun DecisionLabScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
+                                        val formattedBudget = LocaleFormatter.formatCurrencyInr(point.budgetInr, lang)
                                         Text(
                                             text = if (isCurrentBudget) {
-                                                "₹${DecisionLabSimulator.formatInr(point.budgetInr)} (Selected)"
+                                                stringResource(R.string.dl_budget_selected, formattedBudget)
                                             } else {
-                                                "₹${DecisionLabSimulator.formatInr(point.budgetInr)}"
+                                                formattedBudget
                                             },
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isCurrentBudget) CivicBluePrimary else MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = "${point.feasibleCount} feasible",
+                                            text = stringResource(R.string.dl_feasible_count, point.feasibleCount),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (point.feasibleCount > 0) CivicEmeraldSecondary else RiskHighColor,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
                                     Text(
-                                        text = "Short-Term Value: ${point.bestShortTermName}",
+                                        text = stringResource(R.string.dl_short_term_value_row, point.bestShortTermName),
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                     Text(
-                                        text = "Long-Term Impact: ${point.bestLongTermName}",
+                                        text = stringResource(R.string.dl_long_term_impact_row, point.bestLongTermName),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = CivicBluePrimary
                                     )
                                     if (point.feasibleInterventions.isNotEmpty()) {
                                         Text(
-                                            text = "Within budget: ${point.feasibleInterventions.joinToString(", ")}",
+                                            text = stringResource(R.string.dl_within_budget, point.feasibleInterventions.joinToString(", ")),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     } else {
                                         Text(
-                                            text = "No selected intervention fits within this budget alone; phased funding required.",
+                                            text = stringResource(R.string.dl_no_budget_fit),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = RiskHighColor
                                         )
@@ -601,7 +672,7 @@ fun DecisionLabScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Preventive Action Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dl_preventive_plan), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         bundle.preventiveChecklist.forEach { step ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Default.CheckCircleOutline, contentDescription = null, tint = CivicEmeraldSecondary, modifier = Modifier.size(16.dp))
@@ -624,8 +695,8 @@ fun DecisionLabScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SectionHeader(
-                            title = "Model Assumptions & Scope",
-                            subtitle = "Explicit assumptions behind this what-if simulation",
+                            title = stringResource(R.string.dl_assumptions_title),
+                            subtitle = stringResource(R.string.dl_assumptions_sub),
                             provenance = DataProvenance.SIMULATED_ESTIMATE
                         )
                         bundle.assumptions.forEach { assumption ->
@@ -637,7 +708,7 @@ fun DecisionLabScreen(
 
             item {
                 ExplainabilityCard(
-                    resultText = "Recommended: ${scenario.recommendedInterventionName} (Score ${scenario.recommendedScore}/100)",
+                    resultText = "${LocaleFormatter.localizedInterventionName(context, scenario.recommendedInterventionId, scenario.recommendedInterventionName)} (${scenario.recommendedScore}/100)",
                     whyText = scenario.explanationWhy,
                     dataUsedText = scenario.dataUsed,
                     limitationsText = scenario.limitations,
@@ -688,8 +759,10 @@ private fun ProblemMetricChip(label: String, value: String, modifier: Modifier =
 @Composable
 private fun ScenarioCompareCard(
     result: DecisionResult,
-    isRecommended: Boolean
+    isRecommended: Boolean,
+    language: AppLanguage
 ) {
+    val context = LocalContext.current
     val container = when {
         result.isNoAction -> RiskHighBg.copy(alpha = 0.45f)
         isRecommended -> CivicEmeraldContainer.copy(alpha = 0.65f)
@@ -705,7 +778,7 @@ private fun ScenarioCompareCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = result.interventionName,
+                text = LocaleFormatter.localizedInterventionName(context, result.interventionId, result.interventionName),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 minLines = 2,
@@ -715,13 +788,13 @@ private fun ScenarioCompareCard(
                 if (result.isNoAction) DataProvenance.MODELLED_SCENARIO else DataProvenance.SIMULATED_ESTIMATE
             )
             HorizontalDivider()
-            CompareRow("Cost", "₹${DecisionLabSimulator.formatInr(result.estimatedCostInr)}")
-            CompareRow("Risk Delta", if (result.isNoAction) "${result.riskBefore} → ${result.riskAfter}" else "-${result.riskReductionPercent}%")
-            CompareRow("Recurrence", "${result.recurrenceBefore} → ${result.recurrenceAfter}")
-            CompareRow("People Helped", "${result.peopleBenefited}")
-            CompareRow("Est. Time", if (result.implementationDays == 0) "-" else "${result.implementationDays} days")
-            CompareRow("Impact / ₹1k", if (result.isNoAction) "0.0" else "${result.impactPerThousandRupees}")
-            CompareRow("AI Score", "${result.decisionScore} / 100")
+            CompareRow(stringResource(R.string.dl_compare_cost), LocaleFormatter.formatCurrencyInr(result.estimatedCostInr, language))
+            CompareRow(stringResource(R.string.dl_compare_risk_delta), if (result.isNoAction) "${result.riskBefore} → ${result.riskAfter}" else "-${result.riskReductionPercent}%")
+            CompareRow(stringResource(R.string.dl_compare_recurrence), "${result.recurrenceBefore} → ${result.recurrenceAfter}")
+            CompareRow(stringResource(R.string.dl_compare_people), LocaleFormatter.formatNumber(result.peopleBenefited, language))
+            CompareRow(stringResource(R.string.dl_compare_time), if (result.implementationDays == 0) "-" else "${result.implementationDays}d")
+            CompareRow(stringResource(R.string.dl_compare_impact_1k), if (result.isNoAction) "0.0" else LocaleFormatter.formatDecimal(result.impactPerThousandRupees, 2, language))
+            CompareRow(stringResource(R.string.dl_compare_score), "${result.decisionScore} / 100")
             Text(
                 text = result.feasibilityLabel,
                 style = MaterialTheme.typography.labelSmall,

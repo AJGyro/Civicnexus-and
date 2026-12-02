@@ -8,6 +8,9 @@ import java.util.concurrent.atomic.AtomicReference
 class DynamicBaseUrlInterceptor(initialUrl: String) : Interceptor {
 
     private val currentBaseUrl = AtomicReference(initialUrl.trim().trimEnd('/'))
+    private val activePanchayatId = AtomicReference<String?>(null)
+    private val activeUserRole = AtomicReference<String?>(null)
+    private val activeUserId = AtomicReference<String?>(null)
 
     fun setBaseUrl(newUrl: String) {
         val cleaned = newUrl.trim().trimEnd('/')
@@ -16,20 +19,29 @@ class DynamicBaseUrlInterceptor(initialUrl: String) : Interceptor {
         }
     }
 
+    fun setGovernanceContext(panchayatId: String?, userRole: String?, userId: String?) {
+        activePanchayatId.set(panchayatId?.takeIf { it.isNotBlank() })
+        activeUserRole.set(userRole?.takeIf { it.isNotBlank() })
+        activeUserId.set(userId?.takeIf { it.isNotBlank() })
+    }
+
     fun getBaseUrl(): String = currentBaseUrl.get()
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
         val targetBase = currentBaseUrl.get().toHttpUrlOrNull()
+        val reqBuilder = original.newBuilder()
         if (targetBase != null) {
             val newUrl = original.url.newBuilder()
                 .scheme(targetBase.scheme)
                 .host(targetBase.host)
                 .port(targetBase.port)
                 .build()
-            val updatedRequest = original.newBuilder().url(newUrl).build()
-            return chain.proceed(updatedRequest)
+            reqBuilder.url(newUrl)
         }
-        return chain.proceed(original)
+        activePanchayatId.get()?.let { reqBuilder.header("X-Panchayat-Id", it) }
+        activeUserRole.get()?.let { reqBuilder.header("X-User-Role", it) }
+        activeUserId.get()?.let { reqBuilder.header("X-User-Id", it) }
+        return chain.proceed(reqBuilder.build())
     }
 }

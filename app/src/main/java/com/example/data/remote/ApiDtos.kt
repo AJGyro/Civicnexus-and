@@ -43,7 +43,8 @@ data class CreateIssueRequest(
     val category: String,
     val lat: Double,
     val lng: Double,
-    @Json(name = "people_affected") val peopleAffected: Int
+    @Json(name = "people_affected") val peopleAffected: Int,
+    @Json(name = "original_language") val originalLanguage: String = "en"
 )
 
 @JsonClass(generateAdapter = true)
