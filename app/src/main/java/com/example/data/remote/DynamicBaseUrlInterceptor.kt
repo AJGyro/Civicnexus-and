@@ -11,6 +11,7 @@ class DynamicBaseUrlInterceptor(initialUrl: String) : Interceptor {
     private val activePanchayatId = AtomicReference<String?>(null)
     private val activeUserRole = AtomicReference<String?>(null)
     private val activeUserId = AtomicReference<String?>(null)
+    private val activeAuthToken = AtomicReference<String?>(null)
 
     fun setBaseUrl(newUrl: String) {
         val cleaned = newUrl.trim().trimEnd('/')
@@ -23,6 +24,10 @@ class DynamicBaseUrlInterceptor(initialUrl: String) : Interceptor {
         activePanchayatId.set(panchayatId?.takeIf { it.isNotBlank() })
         activeUserRole.set(userRole?.takeIf { it.isNotBlank() })
         activeUserId.set(userId?.takeIf { it.isNotBlank() })
+    }
+
+    fun setAuthToken(token: String?) {
+        activeAuthToken.set(token?.takeIf { it.isNotBlank() })
     }
 
     fun getBaseUrl(): String = currentBaseUrl.get()
@@ -39,6 +44,7 @@ class DynamicBaseUrlInterceptor(initialUrl: String) : Interceptor {
                 .build()
             reqBuilder.url(newUrl)
         }
+        activeAuthToken.get()?.let { reqBuilder.header("Authorization", "Bearer $it") }
         activePanchayatId.get()?.let { reqBuilder.header("X-Panchayat-Id", it) }
         activeUserRole.get()?.let { reqBuilder.header("X-User-Role", it) }
         activeUserId.get()?.let { reqBuilder.header("X-User-Id", it) }

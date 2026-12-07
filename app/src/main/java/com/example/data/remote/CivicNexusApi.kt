@@ -76,6 +76,33 @@ interface CivicNexusApi {
     @GET("api/emergency-contacts")
     suspend fun getEmergencyContacts(): Response<List<Map<String, Any>>>
 
+    @POST("api/auth/login-password")
+    suspend fun loginWithPassword(@Body body: Map<String, String>): Response<Map<String, Any>>
+
+    @POST("api/auth/register")
+    suspend fun registerUser(@Body body: Map<String, Any>): Response<Map<String, Any>>
+
+    @POST("api/auth/request-otp")
+    suspend fun requestOtp(@Body body: Map<String, String>): Response<Map<String, Any>>
+
+    @POST("api/auth/verify-otp")
+    suspend fun verifyOtp(@Body body: Map<String, String>): Response<Map<String, Any>>
+
+    @POST("api/auth/logout")
+    suspend fun logoutSession(): Response<Map<String, Any>>
+
+    @GET("api/gram-sabha")
+    suspend fun getGramSabha(@Query("panchayat_id") panchayatId: String): Response<List<Map<String, Any>>>
+
+    @GET("api/gpdp-suggestions")
+    suspend fun getGpdpSuggestions(@Query("panchayat_id") panchayatId: String): Response<List<Map<String, Any>>>
+
+    @POST("api/gpdp-suggestions")
+    suspend fun createGpdpSuggestion(@Body body: Map<String, String>): Response<Map<String, Any>>
+
+    @GET("api/announcements")
+    suspend fun getAnnouncements(@Query("panchayat_id") panchayatId: String): Response<List<Map<String, Any>>>
+
     companion object {
         fun create(baseUrlInterceptor: DynamicBaseUrlInterceptor): CivicNexusApi {
             val logging = HttpLoggingInterceptor().apply {
